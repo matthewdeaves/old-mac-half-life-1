@@ -11,6 +11,5 @@ The user said they were going to play on the dual G5. Three minutes later `old-m
 
 ## 2026-08-22 Filing puts nothing in a column (2026-08-22, issue #6)
 A new board item lands with `Status: null`, in no column at all, which reads as
-work nobody raised: nothing on the board sets a status on add. File the issue,
-then run `../retro-agents/bin/board-add.sh old-mac-half-life-1#<n>`, which adds
-it and sets `Triage` in one step, over REST.
+work nobody raised: nothing on the board sets a status on add. The board workflow (`board-add.sh`) was later retired:
+as of 2026-11-29 no GitHub issues are filed (see CLAUDE.md).
