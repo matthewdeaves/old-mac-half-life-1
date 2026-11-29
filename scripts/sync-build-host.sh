@@ -84,24 +84,11 @@ server/server.cfg
 server/README.md
 server/xash-server.service"
 
-# md5 is the one digest spelling present on 10.3 through modern macOS. `md5 -q`
-# exists on all of them; md5sum does not exist on any of them by default. Every
-# HOST this script ever targets is one of those Macs, so remote_md5 stays as
-# plain `md5 -q` on purpose.
-#
-# The CALLER of this script is not guaranteed to be a Mac any more, though:
-# old-mac-build-host#53 runs it from u25, a Ubuntu Jenkins agent, which has no
-# `md5` at all, only `md5sum`. Every LOCAL digest below (this box's own copy of
-# a tracked file) goes through this instead, which is why it exists as a
-# separate function from remote_md5 rather than one shared helper - the two
-# sides can and do run on different kinds of machine. Confirmed by
-# old-mac-build-host 2026-09-03: every driver hash silently fell through to
-# "missing" and reported all 18 tracked drivers as mismatched, on a repo that
-# was actually clean at the right commit - `md5 -q` failing (command not
-# found) still exits nonzero, which `|| echo missing` was built to treat as
-# "the file's not there yet", not "this box has no md5 at all".
+# Local digests go through local_md5: md5 on a Mac, md5sum on u26 (no stdin file
+# means digest stdin). The far end is always a Mac, so remote_md5 is plain md5 -q.
+# Twin: md5_of in build-all.sh, which runs on the hosts.
 local_md5 () {
-	md5 -q "$1" 2>/dev/null || md5sum "$1" 2>/dev/null | awk '{print $1}'
+	md5 -q "$@" 2>/dev/null || md5sum "$@" 2>/dev/null | awk '{print $1}'
 }
 remote_md5 () {
 	ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "md5 -q ~/oldmac/$1 2>/dev/null" 2>/dev/null
@@ -301,7 +288,7 @@ sysreport"
 # the sync that silences it. Byte order on both sides, always.
 fp_local () {
 	( cd "$1" 2>/dev/null && find . -type f | LC_ALL=C sort | while read -r f; do
-		echo "$f $(local_md5 "$f")"; done ) | { md5 -q 2>/dev/null || md5sum 2>/dev/null | awk '{print $1}'; }
+		echo "$f $(local_md5 "$f")"; done ) | local_md5
 }
 fp_remote () {
 	ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" \

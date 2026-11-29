@@ -47,5 +47,3 @@ __pycache__/
 # Local python virtualenv for the helper scripts
 .venv/
 
-# Driver logs from scripts/session-loop.sh
-/logs/

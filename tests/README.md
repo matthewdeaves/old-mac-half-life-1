@@ -1,10 +1,11 @@
 # Tests
 
-Four layers, split by what they need to run.
+Five layers, split by what they need to run.
 
 | | Needs | Runs |
 |---|---|---|
 | `test-repo.py` | a checkout and Python 3 | anywhere; CI also runs it on every push, free on a public repo |
+| `test-lock-check.sh` | nothing (stub picker) | anywhere; CI runs it |
 | `test-artifact.sh` | a Mac and a built `.dmg` | by hand before cutting a release |
 | `test-mod-dylibs.sh` | a Mac and a folder of mod dylibs | on each machine in the fleet |
 | `test-frame.sh` | a deployed game on a fleet machine | after a renderer change, on one machine per class |

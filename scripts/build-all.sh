@@ -55,6 +55,11 @@ mkdir -p "$LOGDIR"
 # the repo tests fail.
 MANIFEST="$ROOT/scripts/driver-manifest.md5"
 
+# Runs on the hosts (BSD md5) and on u26 (md5sum). Twin: local_md5 in sync-build-host.sh.
+md5_of() {
+	md5 -q "$1" 2>/dev/null || md5sum "$1" 2>/dev/null | cut -d' ' -f1
+}
+
 manifest_check() {
 	local bad=0 sum name have
 	[ -f "$MANIFEST" ] || { echo "!! $MANIFEST missing" >&2; return 1; }
@@ -64,7 +69,7 @@ manifest_check() {
 			echo "!! scripts/$name is MISSING on this host" >&2
 			bad=1; continue
 		fi
-		have=$( md5 -q "$ROOT/scripts/$name" 2>/dev/null || md5sum "$ROOT/scripts/$name" 2>/dev/null | cut -d' ' -f1 )
+		have=$( md5_of "$ROOT/scripts/$name" )
 		if [ "$have" != "$sum" ]; then
 			echo "!! scripts/$name differs from the repo's version" >&2
 			bad=1
@@ -87,7 +92,7 @@ if [ "${1:-}" = "--update-manifest" ]; then
 	         patch-hlsdk-mod-bugs.py patch-hlsdk-mod-gcc4.py \
 	         patch-hlsdk-ppc-darwin.py patch-hlsdk-shared-clientbugs.py \
 	         patch-hlsdk-xcompile-ppc.py; do
-		sum=$( md5 -q "$ROOT/scripts/$f" 2>/dev/null || md5sum "$ROOT/scripts/$f" | cut -d' ' -f1 )
+		sum=$( md5_of "$ROOT/scripts/$f" )
 		printf '%s  %s\n' "$sum" "$f" >> "$MANIFEST"
 	done
 	echo "wrote $MANIFEST"
