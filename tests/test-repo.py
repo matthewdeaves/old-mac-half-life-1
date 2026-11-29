@@ -244,7 +244,7 @@ def test_build_info_slice_line_is_measured():
     check("make-dmg.sh passes a slice list to provenance_table",
           re.search(r"provenance_table[^\n]*\$SLICE_LINE", dmg) is not None)
     # The value must come from the binary, not from a constant somewhere else.
-    m2 = re.search(r"^SLICE_LINE=(.+)$", dmg, re.M)
+    m2 = re.search(r"^\s*SLICE_LINE=(.+)$", dmg, re.M)
     check("SLICE_LINE is derived from the measured ARCHS", 
           m2 is not None and "$ARCHS" in m2.group(1),
           "found: %s" % (m2.group(1).strip() if m2 else "no SLICE_LINE"))
@@ -612,7 +612,7 @@ def test_driver_manifest_is_current():
     caught. That protection is only worth anything if the manifest itself is
     current, so editing a driver without running
 
-        scripts/build-all.sh --update-manifest
+        scripts/sync-build-host.sh --refresh-manifest
 
     has to fail here rather than on a build box at midnight.
     """
@@ -639,9 +639,19 @@ def test_driver_manifest_is_current():
                 have = hashlib.md5(fh.read()).hexdigest()
             if have != sum_:
                 bad.append("%s: manifest %s, file %s" % (name, sum_[:8], have[:8]))
+    sync_path = os.path.join(REPO, "scripts", "sync-build-host.sh")
+    with io.open(sync_path, encoding="utf-8") as f:
+        m = re.search(r'^FILES="(.*?)"', f.read(), re.S | re.M)
+    want = [x.strip()[len("scripts/"):] for x in m.group(1).splitlines()
+            if x.strip().startswith("scripts/")
+            and x.strip() != "scripts/driver-manifest.md5"]
+    check("driver manifest lists exactly the scripts/ entries of FILES",
+          listed == want,
+          "manifest %s, FILES %s  (run scripts/sync-build-host.sh --refresh-manifest)"
+          % (listed, want))
     check("driver manifest matches the drivers it lists",
           not bad,
-          "; ".join(bad) + "  (run scripts/build-all.sh --update-manifest)")
+          "; ".join(bad) + "  (run scripts/sync-build-host.sh --refresh-manifest)")
 
 
 def test_every_repo_path_a_driver_reads_is_synced():

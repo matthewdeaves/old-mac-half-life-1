@@ -51,7 +51,7 @@ mkdir -p "$LOGDIR"
 #
 # There is no git on these boxes, so the check is a checksum manifest carried in
 # the repo. tests/test-repo.py asserts the manifest matches the files, so it
-# cannot go stale unnoticed: edit a driver without running --update-manifest and
+# cannot go stale unnoticed: edit a driver without running sync-build-host.sh --refresh-manifest and
 # the repo tests fail.
 MANIFEST="$ROOT/scripts/driver-manifest.md5"
 
@@ -77,27 +77,6 @@ manifest_check() {
 	done < "$MANIFEST"
 	return $bad
 }
-
-if [ "${1:-}" = "--update-manifest" ]; then
-	# Everything a mini RUNS is listed, not only what build-all.sh calls
-	# directly: a stale build-installer.sh or patch script produces the same
-	# irreproducible build the manifest exists to refuse, it just does it one
-	# step later. The 2026-08-05 incident was five stale drivers; the gap this
-	# closes is the drivers the old list left unchecked.
-	: > "$MANIFEST"
-	for f in build-all.sh build-pins.sh fetch-sources.sh build-lion.sh \
-	         build-ppc-tiger.sh build-ppc-panther.sh make-universal.sh make-app.sh \
-	         build-installer.sh build-sysreport.sh build-mod.sh fuse-mod-arm64.sh \
-	         arm64-stamp.sh \
-	         patch-hlsdk-mod-bugs.py patch-hlsdk-mod-gcc4.py \
-	         patch-hlsdk-ppc-darwin.py patch-hlsdk-shared-clientbugs.py \
-	         patch-hlsdk-xcompile-ppc.py; do
-		sum=$( md5_of "$ROOT/scripts/$f" )
-		printf '%s  %s\n' "$sum" "$f" >> "$MANIFEST"
-	done
-	echo "wrote $MANIFEST"
-	exit 0
-fi
 
 if ! manifest_check; then
 	echo "" >&2

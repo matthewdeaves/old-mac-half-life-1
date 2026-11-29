@@ -1,4 +1,4 @@
-e28158150751ab5eb164c4ab8eeadb19  build-all.sh
+a1fc3aa428380b496483708548224647  build-all.sh
 fcc91308c32a112cf521e38a7d266346  build-pins.sh
 f6f93bb66a2db1dab8a4ff9bac572e64  pin-check.sh
 fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
@@ -9,11 +9,12 @@ fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
 d13a02c42287e28b54296d83fe84d57e  make-app.sh
 e599e52806f59bd4b1693228661725f6  build-installer.sh
 f4426b35db35a5659b1a68d9f1d50950  build-sysreport.sh
+735724ab452e4996d76959c1eef039d4  arm64-stamp.sh
 b228ef3744ff9da14610d85441818313  build-mod.sh
 3c4d1dabdec28486fbdc159b6cc76294  fuse-mod-arm64.sh
-735724ab452e4996d76959c1eef039d4  arm64-stamp.sh
 57a1c170efd62be52649fcabe7251d74  patch-hlsdk-mod-bugs.py
 3d702b6ad1a3480f4887759391ba0956  patch-hlsdk-mod-gcc4.py
 4c83ba6fd7ea6520cdc873c8cfe0263b  patch-hlsdk-ppc-darwin.py
 f196deffbfc32fe17a7cf25dd24edde5  patch-hlsdk-shared-clientbugs.py
 02670392bfbfd43f9e1ef28bb9c1efce  patch-hlsdk-xcompile-ppc.py
+cd8dcabc509c2bfc5bd1079dacb5f9e9  build-server-linux.sh

@@ -46,70 +46,80 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Under dist/ like every other piece of build output. Before v1.4.4 this was
-# ~/oldmac/dist-universal-app, and make-universal.sh told you to wrap the app onto
-# the Desktop instead, so the two halves of the release never agreed on one path.
-SRC_APP="${SRC_APP:-~/oldmac/dist/universal-app/Half-Life.app}"
+# Each phase (fetch, stage, sign, package, verify) is a function over shared
+# globals (SRC_HOST, IMG, ARCHS, ...); the main body at the bottom lists the steps
+# in order. tests/test-make-dmg-flow.sh runs the whole list against fake hosts.
 
-# Several build hosts are interchangeable, so the universal bundle may have been
-# assembled on any of them. Pick the one that actually HOLDS the artifact -
-# not merely the first one that is free, which is what pick-build-host.sh answers
-# (that question is "where can I build?", this one is "where did the build land?").
-# First reachable host carrying SRC_APP wins; explicit SRC_HOST always overrides.
-if [ -z "${SRC_HOST:-}" ]; then
-  : "${BUILD_HOSTS:=$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --role build | tr '\n' ' ')}"
-  for cand in $BUILD_HOSTS; do
-    if ssh -o ConnectTimeout=6 -o BatchMode=yes "$cand" "test -e $SRC_APP" 2>/dev/null; then
-      SRC_HOST="$cand"; break
-    fi
-  done
+pick_source_host() {
+  # Under dist/ like every other piece of build output. Before v1.4.4 this was
+  # ~/oldmac/dist-universal-app, and make-universal.sh told you to wrap the app onto
+  # the Desktop instead, so the two halves of the release never agreed on one path.
+  SRC_APP="${SRC_APP:-~/oldmac/dist/universal-app/Half-Life.app}"
+
+  # Several build hosts are interchangeable, so the universal bundle may have been
+  # assembled on any of them. Pick the one that actually HOLDS the artifact -
+  # not merely the first one that is free, which is what pick-build-host.sh answers
+  # (that question is "where can I build?", this one is "where did the build land?").
+  # First reachable host carrying SRC_APP wins; explicit SRC_HOST always overrides.
   if [ -z "${SRC_HOST:-}" ]; then
-    echo "make-dmg: no Intel build host holds $SRC_APP" >&2
-    echo "  checked: $BUILD_HOSTS" >&2
-    echo "  build it first, or set SRC_HOST=<alias> / SRC_APP=<path> explicitly." >&2
-    echo "  (a host synced before v1.4.4 may still hold it at ~/oldmac/dist-universal-app)" >&2
-    exit 1
+    : "${BUILD_HOSTS:=$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --role build | tr '\n' ' ')}"
+    for cand in $BUILD_HOSTS; do
+      if ssh -o ConnectTimeout=6 -o BatchMode=yes "$cand" "test -e $SRC_APP" 2>/dev/null; then
+        SRC_HOST="$cand"; break
+      fi
+    done
+    if [ -z "${SRC_HOST:-}" ]; then
+      echo "make-dmg: no Intel build host holds $SRC_APP" >&2
+      echo "  checked: $BUILD_HOSTS" >&2
+      echo "  build it first, or set SRC_HOST=<alias> / SRC_APP=<path> explicitly." >&2
+      echo "  (a host synced before v1.4.4 may still hold it at ~/oldmac/dist-universal-app)" >&2
+      exit 1
+    fi
+    echo "[make-dmg] source host with built bundle: $SRC_HOST"
   fi
-  echo "[make-dmg] source host with built bundle: $SRC_HOST"
-fi
+}
 
-# Packaging host: a Tiger G4, chosen by a person (never the G3, see above).
-: "${DMG_HOST:?make-dmg: set DMG_HOST=<alias of a Tiger G4> (scripts/shared.sh fleet-hosts.sh --os <alias> tells the OS an alias boots)}"
+claim_hosts() {
+  # Packaging host: a Tiger G4, chosen by a person (never the G3, see above).
+  : "${DMG_HOST:?make-dmg: set DMG_HOST=<alias of a Tiger G4> (scripts/shared.sh fleet-hosts.sh --os <alias> tells the OS an alias boots)}"
 
-# ---- claim the machines this drives ----------------------------------------
-#
-# Two machines, and they get different treatment because they are used
-# differently. Issue #11.
-#
-# DMG_HOST does the work: a whole app bundle rsynced onto it, then hdiutil. It is
-# claimed for the run, by re-execing under the picker exactly as deploy-dmg.sh
-# and smoke-dmg.sh do. The guard compares RETRO_BENCH_LOCK to THIS host rather
-# than testing that it is empty, because the picker's --run exports it and a bare
-# test would skip the claim whenever make-dmg is called from inside another
-# claim (issue #13).
-#
-# Both hosts are exported first so the re-exec does not repeat the probing above
-# and cannot pick a different pair the second time round.
-#
-# SRC_HOST is only READ from: rsync pulls the built bundle off it. It is checked
-# rather than claimed, because claiming a build mini for the length of a Tiger
-# packaging run would hold an idle machine for many minutes to protect a
-# read-only copy. scripts/lock-check.sh refuses only when somebody ELSE holds it.
-export SRC_HOST DMG_HOST
-_PICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pick-bench-host.sh"
-if [ "${RETRO_BENCH_LOCK:-}" != "$DMG_HOST" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
-  export RETRO_BENCH_LOCK="$DMG_HOST"
-  exec "$_PICK" --run "$DMG_HOST" "make-dmg" -- "$0" "$@"
-fi
+  # ---- claim the machines this drives ----------------------------------------
+  #
+  # Two machines, and they get different treatment because they are used
+  # differently. Issue #11.
+  #
+  # DMG_HOST does the work: a whole app bundle rsynced onto it, then hdiutil. It is
+  # claimed for the run, by re-execing under the picker exactly as deploy-dmg.sh
+  # and smoke-dmg.sh do. The guard compares RETRO_BENCH_LOCK to THIS host rather
+  # than testing that it is empty, because the picker's --run exports it and a bare
+  # test would skip the claim whenever make-dmg is called from inside another
+  # claim (issue #13).
+  #
+  # Both hosts are exported first so the re-exec does not repeat the probing above
+  # and cannot pick a different pair the second time round.
+  #
+  # SRC_HOST is only READ from: rsync pulls the built bundle off it. It is checked
+  # rather than claimed, because claiming a build mini for the length of a Tiger
+  # packaging run would hold an idle machine for many minutes to protect a
+  # read-only copy. scripts/lock-check.sh refuses only when somebody ELSE holds it.
+  export SRC_HOST DMG_HOST
+  _PICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pick-bench-host.sh"
+  if [ "${RETRO_BENCH_LOCK:-}" != "$DMG_HOST" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
+    export RETRO_BENCH_LOCK="$DMG_HOST"
+    exec "$_PICK" --run "$DMG_HOST" "make-dmg" -- "$0" "$@"
+  fi
 
-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lock-check.sh" "$SRC_HOST" \
-  "fetch the built bundle from $SRC_HOST" || exit 1
+  "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lock-check.sh" "$SRC_HOST" \
+    "fetch the built bundle from $SRC_HOST" || exit 1
+}
 
-# ---- stage the image contents locally (app + valve payload + README) --------
-STAGE="$(mktemp -d -t hl-dmg)"
-trap 'rm -rf "$STAGE"' EXIT
-IMG="$STAGE/img"
-mkdir -p "$IMG"
+make_stage() {
+  # ---- stage the image contents locally (app + valve payload + README) --------
+  STAGE="$(mktemp -d "${TMPDIR:-/tmp}/hl-dmg.XXXXXX")"
+  trap 'rm -rf "$STAGE"' EXIT
+  IMG="$STAGE/img"
+  mkdir -p "$IMG"
+}
 
 # Fetch a tree from the build host, and survive the link dropping mid-transfer.
 #
@@ -144,56 +154,6 @@ fetch_tree() {
   exit 1
 }
 
-echo "[make-dmg] fetch built app from $SRC_HOST"
-# The app is self-contained now - our game code rides inside it under
-# Contents/Resources/Half-Life, so there is no second payload to fetch and no
-# symlink to preserve.
-fetch_tree "$SRC_HOST:$SRC_APP/" "$IMG/Half-Life.app/" "Half-Life.app"
-
-# The mod installer ("Half-Life Mods.app", fat ppc + i386 + x86_64 + arm64, and
-# by far the largest thing on the image because it carries our prebuilt game
-# dylibs for all 25 mods at every one of those slices). OPTIONAL: an engine-only
-# release is still a valid thing to cut, so a missing installer is a loud note
-# rather than an error. Present => it is verified byte-for-byte like everything
-# else shipped.
-# Default is relative to the remote home (ssh lands in $HOME), NOT "~/..." - a
-# tilde inside the quotes this path needs would be passed through literally.
-# Absolute overrides work too.
-#
-# The name contains a space, and it is passed RAW: rsync 3.2.4+ (this dev box)
-# quotes remote args itself by default, so neither backslash-escaping nor
-# --protect-args is wanted. Both were tried and both fail - escaping arrives as a
-# literal backslash, and --protect-args is a negotiated option that Lion's rsync
-# 2.6.9 rejects outright ("unknown option"). This script is dev-box-only (see the
-# header), so the modern-rsync behaviour is the one that matters.
-SRC_MODS_APP="${SRC_MODS_APP:-oldmac/dist/Half-Life Mods.app}"
-SHIP_MODS_APP=no
-if ssh -o ConnectTimeout=6 -o BatchMode=yes "$SRC_HOST" "test -e \"$SRC_MODS_APP\"" 2>/dev/null; then
-  echo "[make-dmg] including the mod installer from $SRC_HOST"
-  fetch_tree "$SRC_HOST:$SRC_MODS_APP/" "$IMG/Half-Life Mods.app/" "Half-Life Mods.app"
-  SHIP_MODS_APP=yes
-else
-  echo "[make-dmg] NOTE: no mod installer at $SRC_HOST:$SRC_MODS_APP - shipping engine only"
-fi
-
-# The system-report app. Tiny, and it is the one thing on the image that has to
-# run on machines where the GAME does not: it exists so someone whose CPU/OS
-# combination we never tested can tell us what they have (GitHub issues #14, #15).
-# Optional in the same way the installer is, so a missing build is a note rather
-# than a failed release.
-SRC_SR_APP="${SRC_SR_APP:-oldmac/dist/Half-Life System Report.app}"
-SHIP_SR_APP=no
-if ssh -o ConnectTimeout=6 -o BatchMode=yes "$SRC_HOST" "test -e \"$SRC_SR_APP\"" 2>/dev/null; then
-  echo "[make-dmg] including the system report app from $SRC_HOST"
-  fetch_tree "$SRC_HOST:$SRC_SR_APP/" "$IMG/Half-Life System Report.app/" "Half-Life System Report.app"
-  SHIP_SR_APP=yes
-else
-  echo "[make-dmg] NOTE: no system report app at $SRC_HOST:$SRC_SR_APP"
-fi
-
-BIN="$IMG/Half-Life.app/Contents/MacOS/xash3d.bin"
-[ -f "$BIN" ] || { echo "[make-dmg] no xash3d.bin in fetched app - check SRC_APP" >&2; exit 1; }
-
 # Sanity: must be the full fat, not a stray single-arch binary.
 # ppc970 is deliberately absent since v1.4.0: the G5 takes ppc7400. See
 # docs/adr/0001-slices-are-chosen-by-cpu-capability.md.
@@ -221,8 +181,6 @@ BIN="$IMG/Half-Life.app/Contents/MacOS/xash3d.bin"
 # slice names now come from the Mach-O header itself, which no toolchain
 # update can change: scripts/macho-archs.py.
 archs_of () { "$REPO_ROOT/scripts/macho-archs.py" "$1" 2>/dev/null || echo; }
-ARCHS="$(archs_of "$BIN")"
-echo "[make-dmg] fat slices: ${ARCHS:-<none>}"
 
 has_arch () {
   case " $ARCHS " in *" $1 "*) return 0 ;; esac
@@ -233,224 +191,300 @@ has_arch () {
   return 1
 }
 
-# Every slice build-pins.sh declares on its "Fat slices" line must be here. i386
-# is for the 2006 Core Solo and Core Duo machines, which have no 64-bit mode.
-for a in ppc7400 i386 x86_64; do
-  has_arch "$a" || { echo "[make-dmg] fat binary missing $a slice (got: ${ARCHS:-none})" >&2; exit 1; }
-done
-has_arch ppc || has_arch ppc750 || { echo "[make-dmg] fat binary missing the generic ppc (G3) slice" >&2; exit 1; }
-# arm64 is built on a different machine, so a fuse without it is possible by
-# design and every fuse must SAY which way it went rather than leave it to be
-# discovered from the finished image.
-if has_arch arm64; then
-  echo "[make-dmg] arm64 slice present"
-  HAVE_ARM64=1
-else
-  echo "[make-dmg] NOTE: no arm64 slice on this image - Apple Silicon will not launch it" >&2
-  HAVE_ARM64=0
-fi
+# app:icon for each of the three bundles.
+ICON_PAIRS=("Half-Life.app:Half-Life.icns"
+            "Half-Life Mods.app:Half-Life-Mods.icns"
+            "Half-Life System Report.app:Half-Life-SysReport.icns")
 
-# Confirm the game code for both endian families is present, INSIDE the bundle.
-# GAMEDATA sits under the engine's read-only root, which FS_AppleBundledGameRoot
-# finds by probing for a valve/ inside the bundle. If it is absent the engine has
-# no rodir at all and aborts at startup with "missing game library".
-GAMEDATA="Half-Life.app/Contents/Resources/Half-Life/valve"
-# One pair per architecture the engine can dlopen: the engine asks for these BY
-# NAME (3rdparty/library_suffix), so an i386 engine looks for hl_i386.dylib and
-# nothing else will do.
-# NOTE the i386 pair has NO suffix. COM_GenerateLibraryName special-cases 32-bit
-# x86 on Apple/Windows/Linux and gives it none, because that was Half-Life's
-# original platform, so it is hl.dylib and client.dylib while every other
-# architecture takes the _<arch> form.
-for g in cl_dlls/client_ppc.dylib cl_dlls/client_amd64.dylib cl_dlls/client.dylib \
-         dlls/hl_ppc.dylib dlls/hl_amd64.dylib dlls/hl.dylib; do
-  [ -f "$IMG/$GAMEDATA/$g" ] || { echo "[make-dmg] missing shipped game code: $GAMEDATA/$g" >&2; exit 1; }
-done
-# An arm64 engine with no arm64 game code would launch to "missing game
-# library" on exactly the machines the slice was added for.
-if [ "$HAVE_ARM64" = 1 ]; then
-  for g in cl_dlls/client_arm64.dylib dlls/hl_arm64.dylib; do
-    [ -f "$IMG/$GAMEDATA/$g" ] || { echo "[make-dmg] arm64 engine but missing game code: $GAMEDATA/$g" >&2; exit 1; }
-  done
-fi
-# Nothing but the two apps and the text files may ship. A stray valve folder here
-# would put our dylibs back outside the bundle and reintroduce the merge step.
-[ -e "$IMG/valve" ] && { echo "[make-dmg] a valve folder is staged - we ship none" >&2; exit 1; }
-true
+# md5 of a local file: BSD md5 on a Mac, md5sum on Linux.
+md5f() { if command -v md5 >/dev/null 2>&1; then md5 "$1" | awk '{print $NF}'; else md5sum "$1" | awk '{print $1}'; fi; }
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
-# Our PORT version - single source of truth is the repo VERSION file (arg overrides).
-if [ -n "${1:-}" ]; then
-  # Strip a leading v: the usage line's own example used to produce vv0.21,
-  # which is the mistake test-artifact.sh exists to catch after the fact.
-  PORTVER="${1#v}"
-else
-  PORTVER="$(tr -d ' \t\n' < "$REPO_ROOT/VERSION" 2>/dev/null || true)"
-  [ -n "$PORTVER" ] || PORTVER="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
-fi
-VERSION="v$PORTVER"
-VOLNAME="Half-Life OldMac $VERSION"
-OUT="$REPO_ROOT/dist/Half-Life-OldMac-$VERSION.dmg"
-echo "[make-dmg] version: $VERSION"
+fetch_apps() {
+  echo "[make-dmg] fetch built app from $SRC_HOST"
+  # The app is self-contained now - our game code rides inside it under
+  # Contents/Resources/Half-Life, so there is no second payload to fetch and no
+  # symlink to preserve.
+  fetch_tree "$SRC_HOST:$SRC_APP/" "$IMG/Half-Life.app/" "Half-Life.app"
 
-# --- stamp the port version + full provenance into the bundle -----------------
-# The build string records WHAT we built from (upstream pins + base engine) and
-# our build id (git short hash = the exact state of our patches + fat recipe), so
-# a shipped .app is self-describing. Pins come from the canonical build-pins.sh.
-. "$REPO_ROOT/scripts/build-pins.sh"
-OURHASH="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-git -C "$REPO_ROOT" diff --quiet 2>/dev/null || OURHASH="${OURHASH}+dirty"
-BUILDDATE="$(date +%Y-%m-%d)"
-BUILD_ONELINE="$(provenance_oneline "$OURHASH" "$BUILDDATE")"
-GETINFO="Half-Life-OldMac $PORTVER ($BUILD_ONELINE)"
-
-APPRES="$IMG/Half-Life.app/Contents/Resources"
-
-# The slice list is MEASURED off the binary that is about to ship, not declared.
-# $ARCHS came from `lipo -info "$BIN"` above, and this script runs on the dev box,
-# whose lipo can name every architecture we build; the old-lipo cputype fallbacks
-# exist for the build hosts, not here. Normalised to the " . " separator the rest
-# of BUILD-INFO uses, and any trailing "(cputype ...)" noise dropped.
-#
-# It was a hardcoded literal in build-pins.sh until it under-reported arm64 on a
-# five-slice release. tests/test-artifact.sh compares this line against lipo, and
-# that is the check that caught it.
-SLICE_LINE="$(printf '%s' "$ARCHS" | sed 's/(cputype[^)]*)*//g; s/  */ /g; s/^ //; s/ $//; s/ / . /g')"
-provenance_table "$OURHASH" "$BUILDDATE" "$PORTVER" "$SLICE_LINE" \
-	| tee "$IMG/BUILD-INFO.txt" > "$APPRES/BUILD-INFO.txt"
-
-# Ship the repo's canonical icons (source of truth), regardless of what the build
-# box baked into the apps - so an icon fix reaches the DMG without a full rebuild.
-#
-# ALL THREE apps, not just the game. This used to refresh Half-Life.app only and
-# merely VERIFY the other two, so the mod installer and the system report kept
-# whatever icon was baked in whenever they were last built. New artwork landed,
-# the game got it, and those two silently shipped icons weeks older. Their build
-# dirs are not rebuilt by build-all.sh either, so nothing else would have caught
-# it.
-for pair in "Half-Life.app:Half-Life.icns" \
-            "Half-Life Mods.app:Half-Life-Mods.icns" \
-            "Half-Life System Report.app:Half-Life-SysReport.icns"; do
-  appname="${pair%%:*}"; icnsname="${pair##*:}"
-  [ -d "$IMG/$appname" ] || continue
-  [ -f "$REPO_ROOT/MacOSX/$icnsname" ] || continue
-  cp "$REPO_ROOT/MacOSX/$icnsname" "$IMG/$appname/Contents/Resources/$icnsname"
-  # Copying the file is NOT enough: without CFBundleIconFile the Finder ignores
-  # it entirely and draws the blank generic app icon. make-app.sh only wrote that
-  # key when it was handed an icon argument, so a bundle assembled without one
-  # shipped iconless and looked like an icon-rendering bug rather than a missing
-  # plist entry. Set it here too, so the release is right regardless of how the
-  # bundle was assembled.
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile $icnsname" "$IMG/$appname/Contents/Info.plist" 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string $icnsname" "$IMG/$appname/Contents/Info.plist"
-  echo "[make-dmg] icon refreshed from repo: $appname -> $icnsname"
-done
-
-# Refuse to ship an app that will draw as a blank generic icon. Both halves have
-# to be true - the .icns present in Resources AND named by CFBundleIconFile - and
-# it is exactly the combination that failed silently before.
-for pair in "Half-Life.app:Half-Life.icns" \
-            "Half-Life Mods.app:Half-Life-Mods.icns" \
-            "Half-Life System Report.app:Half-Life-SysReport.icns"; do
-  appname="${pair%%:*}"; icnsname="${pair##*:}"
-  [ -d "$IMG/$appname" ] || continue
-  [ -f "$IMG/$appname/Contents/Resources/$icnsname" ] || {
-    echo "[make-dmg] $appname is missing Resources/$icnsname" >&2; exit 1; }
-  got=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$IMG/$appname/Contents/Info.plist" 2>/dev/null || true)
-  [ "$got" = "$icnsname" ] || {
-    echo "[make-dmg] $appname CFBundleIconFile is '${got:-<unset>}', expected '$icnsname'" >&2; exit 1; }
-  echo "[make-dmg] icon OK: $appname -> $icnsname"
-done
-
-# Guarantee the developer console is reachable on EVERY machine: mainui is patched to show
-# the on-screen "Console" menu button UNCONDITIONALLY, and the launcher passes `-console`
-# (sets host.allow_console for the ~ overlay + the menu button; developer stays 0, so no
-# on-screen notify spam and no verbose logging). Enforce it here (idempotent) rather than
-# depend on how the app was assembled: migrate any stale `-dev 1` launcher to `-console`,
-# or insert `-console` if neither flag is present.
-LAUNCHER="$IMG/Half-Life.app/Contents/MacOS/xash3d"
-if [ -f "$LAUNCHER" ]; then
-  if grep -q -- "-dev 1" "$LAUNCHER"; then
-    sed -i '' 's|xash3d.bin" -dev 1 |xash3d.bin" -console |' "$LAUNCHER"
-    echo "[make-dmg] launcher: migrated -dev 1 -> -console"
-  elif ! grep -q -- "-console" "$LAUNCHER"; then
-    sed -i '' 's|xash3d.bin" |xash3d.bin" -console |' "$LAUNCHER"
-    echo "[make-dmg] launcher: inserted -console"
+  # The mod installer ("Half-Life Mods.app", fat ppc + i386 + x86_64 + arm64, and
+  # by far the largest thing on the image because it carries our prebuilt game
+  # dylibs for all 25 mods at every one of those slices). OPTIONAL: an engine-only
+  # release is still a valid thing to cut, so a missing installer is a loud note
+  # rather than an error. Present => it is verified byte-for-byte like everything
+  # else shipped.
+  # Default is relative to the remote home (ssh lands in $HOME), NOT "~/..." - a
+  # tilde inside the quotes this path needs would be passed through literally.
+  # Absolute overrides work too.
+  #
+  # The name contains a space, and it is passed RAW: rsync 3.2.4+ (this dev box)
+  # quotes remote args itself by default, so neither backslash-escaping nor
+  # --protect-args is wanted. Both were tried and both fail - escaping arrives as a
+  # literal backslash, and --protect-args is a negotiated option that Lion's rsync
+  # 2.6.9 rejects outright ("unknown option"). This script is dev-box-only (see the
+  # header), so the modern-rsync behaviour is the one that matters.
+  SRC_MODS_APP="${SRC_MODS_APP:-oldmac/dist/Half-Life Mods.app}"
+  SHIP_MODS_APP=no
+  if ssh -o ConnectTimeout=6 -o BatchMode=yes "$SRC_HOST" "test -e \"$SRC_MODS_APP\"" 2>/dev/null; then
+    echo "[make-dmg] including the mod installer from $SRC_HOST"
+    fetch_tree "$SRC_HOST:$SRC_MODS_APP/" "$IMG/Half-Life Mods.app/" "Half-Life Mods.app"
+    SHIP_MODS_APP=yes
+  else
+    echo "[make-dmg] NOTE: no mod installer at $SRC_HOST:$SRC_MODS_APP - shipping engine only"
   fi
-fi
 
-# Ship the repo's canonical userconfig.cfg (renderer-safe defaults + the con_notifytime 0
-# override that hides the on-screen notify area - normal console messages notify regardless
-# of developer mode), regardless of what the build box staged into valve/.
-if [ -f "$REPO_ROOT/configs/userconfig.cfg" ]; then
-  cp "$REPO_ROOT/configs/userconfig.cfg" "$IMG/$GAMEDATA/userconfig.cfg"
-  echo "[make-dmg] $GAMEDATA/userconfig.cfg: shipped repo canonical"
-fi
+  # The system-report app. Tiny, and it is the one thing on the image that has to
+  # run on machines where the GAME does not: it exists so someone whose CPU/OS
+  # combination we never tested can tell us what they have (GitHub issues #14, #15).
+  # Optional in the same way the installer is, so a missing build is a note rather
+  # than a failed release.
+  SRC_SR_APP="${SRC_SR_APP:-oldmac/dist/Half-Life System Report.app}"
+  SHIP_SR_APP=no
+  if ssh -o ConnectTimeout=6 -o BatchMode=yes "$SRC_HOST" "test -e \"$SRC_SR_APP\"" 2>/dev/null; then
+    echo "[make-dmg] including the system report app from $SRC_HOST"
+    fetch_tree "$SRC_HOST:$SRC_SR_APP/" "$IMG/Half-Life System Report.app/" "Half-Life System Report.app"
+    SHIP_SR_APP=yes
+  else
+    echo "[make-dmg] NOTE: no system report app at $SRC_HOST:$SRC_SR_APP"
+  fi
+}
 
-# First-run key bindings: WASD movement instead of Valve's 1998 arrow-only
-# defaults. Lives at the rodir valve/ level, the lowest-priority searchpath, so
-# the engine only sees it on a machine with no config.cfg of its own; the
-# player's own config always outranks it.
-if [ -f "$REPO_ROOT/configs/config.cfg" ]; then
-  cp "$REPO_ROOT/configs/config.cfg" "$IMG/$GAMEDATA/config.cfg"
-  echo "[make-dmg] $GAMEDATA/config.cfg: shipped first-run binds (WASD)"
-fi
+check_game_bundle() {
+  BIN="$IMG/Half-Life.app/Contents/MacOS/xash3d.bin"
+  [ -f "$BIN" ] || { echo "[make-dmg] no xash3d.bin in fetched app - check SRC_APP" >&2; exit 1; }
+  ARCHS="$(archs_of "$BIN")"
+  echo "[make-dmg] fat slices: ${ARCHS:-<none>}"
+  # Every slice build-pins.sh declares on its "Fat slices" line must be here. i386
+  # is for the 2006 Core Solo and Core Duo machines, which have no 64-bit mode.
+  for a in ppc7400 i386 x86_64; do
+    has_arch "$a" || { echo "[make-dmg] fat binary missing $a slice (got: ${ARCHS:-none})" >&2; exit 1; }
+  done
+  has_arch ppc || has_arch ppc750 || { echo "[make-dmg] fat binary missing the generic ppc (G3) slice" >&2; exit 1; }
+  # arm64 is built on a different machine, so a fuse without it is possible by
+  # design and every fuse must SAY which way it went rather than leave it to be
+  # discovered from the finished image.
+  if has_arch arm64; then
+    echo "[make-dmg] arm64 slice present"
+    HAVE_ARM64=1
+  else
+    echo "[make-dmg] NOTE: no arm64 slice on this image - Apple Silicon will not launch it" >&2
+    HAVE_ARM64=0
+  fi
 
-# Stamp ALL THREE bundles, not just the game. Get Info on the mod installer and
-# the system report app used to show no version and no provenance at all, which
-# is unhelpful precisely when someone is reporting a problem with one of them.
-PB=/usr/libexec/PlistBuddy
-COPYRIGHT="Half-Life is a trademark of Valve. No Valve game content is included. Unofficial fan project."
-for b in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app"; do
-  PLIST="$IMG/$b/Contents/Info.plist"
-  [ -f "$PLIST" ] || continue
-  $PB -c "Set :CFBundleShortVersionString $PORTVER" "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleShortVersionString string $PORTVER" "$PLIST"
-  $PB -c "Set :CFBundleVersion $PORTVER"            "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleVersion string $PORTVER" "$PLIST"
-  $PB -c "Set :CFBundleGetInfoString $GETINFO"      "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleGetInfoString string $GETINFO" "$PLIST"
-  $PB -c "Set :NSHumanReadableCopyright $COPYRIGHT" "$PLIST" 2>/dev/null || $PB -c "Add :NSHumanReadableCopyright string $COPYRIGHT" "$PLIST"
-  # 10.3.9, not 10.3.0: every PowerPC slice is built against the 10.3.9 SDK, so a
-  # 10.3.5 machine would otherwise launch and fail with no explanation. Set here
-  # as well as in each build script, so it holds however the bundle was assembled.
-  $PB -c "Set :LSMinimumSystemVersion 10.3.9" "$PLIST" 2>/dev/null || $PB -c "Add :LSMinimumSystemVersion string 10.3.9" "$PLIST"
-  echo "[make-dmg] stamped $b: $PORTVER"
-done
-# Last chance to catch a stale build before a disk image exists. make-app.sh
-# copied in the stamp make-universal.sh wrote after reading it back from all three
-# slices, so if it disagrees with build-pins.sh here then the app being packaged
-# was not built from the pinned source, whatever the mtimes say.
-STAMP_FILE="$IMG/Half-Life.app/Contents/Resources/BUILD-STAMP"
-if [ -f "$STAMP_FILE" ]; then
-	APP_STAMP="$( tr -d " \t\n" < "$STAMP_FILE" )"
-	if [ "$APP_STAMP" != "$PIN_ENGINE_COMMIT" ]; then
-		echo "[make-dmg] FATAL: the app was built from $APP_STAMP" >&2
-		echo "           build-pins.sh says            $PIN_ENGINE_COMMIT" >&2
-		echo "           Re-run scripts/build-all.sh on the build host." >&2
-		exit 1
-	fi
-	echo "[make-dmg] build stamp verified against the pin: $( short "$APP_STAMP" )"
-else
-	echo "[make-dmg] FATAL: the app carries no BUILD-STAMP." >&2
-	echo "           Every app built by the current make-app.sh has one, so this bundle" >&2
-	echo "           is stale. This is not hypothetical: SRC_HOST is chosen as the first" >&2
-	echo "           build host that HAPPENS to hold an app, so a mini left holding an" >&2
-	echo "           older dist/ gets picked over the one that just built. Re-run" >&2
-	echo "           scripts/build-all.sh on the host you mean, or set SRC_HOST." >&2
-	exit 1
-fi
+  # Confirm the game code for both endian families is present, INSIDE the bundle.
+  # GAMEDATA sits under the engine's read-only root, which FS_AppleBundledGameRoot
+  # finds by probing for a valve/ inside the bundle. If it is absent the engine has
+  # no rodir at all and aborts at startup with "missing game library".
+  GAMEDATA="Half-Life.app/Contents/Resources/Half-Life/valve"
+  # One pair per architecture the engine can dlopen: the engine asks for these BY
+  # NAME (3rdparty/library_suffix), so an i386 engine looks for hl_i386.dylib and
+  # nothing else will do.
+  # NOTE the i386 pair has NO suffix. COM_GenerateLibraryName special-cases 32-bit
+  # x86 on Apple/Windows/Linux and gives it none, because that was Half-Life's
+  # original platform, so it is hl.dylib and client.dylib while every other
+  # architecture takes the _<arch> form.
+  for g in cl_dlls/client_ppc.dylib cl_dlls/client_amd64.dylib cl_dlls/client.dylib \
+           dlls/hl_ppc.dylib dlls/hl_amd64.dylib dlls/hl.dylib; do
+    [ -f "$IMG/$GAMEDATA/$g" ] || { echo "[make-dmg] missing shipped game code: $GAMEDATA/$g" >&2; exit 1; }
+  done
+  # An arm64 engine with no arm64 game code would launch to "missing game
+  # library" on exactly the machines the slice was added for.
+  if [ "$HAVE_ARM64" = 1 ]; then
+    for g in cl_dlls/client_arm64.dylib dlls/hl_arm64.dylib; do
+      [ -f "$IMG/$GAMEDATA/$g" ] || { echo "[make-dmg] arm64 engine but missing game code: $GAMEDATA/$g" >&2; exit 1; }
+    done
+  fi
+  # Nothing but the two apps and the text files may ship. A stray valve folder here
+  # would put our dylibs back outside the bundle and reintroduce the merge step.
+  if [ -e "$IMG/valve" ]; then
+    echo "[make-dmg] a valve folder is staged - we ship none" >&2; exit 1
+  fi
+}
 
-echo "[make-dmg] build id - $BUILD_ONELINE"
+resolve_version() {
+  # Our PORT version - single source of truth is the repo VERSION file (arg overrides).
+  if [ -n "${1:-}" ]; then
+    # Strip a leading v: the usage line's own example used to produce vv0.21,
+    # which is the mistake test-artifact.sh exists to catch after the fact.
+    PORTVER="${1#v}"
+  else
+    PORTVER="$(tr -d ' \t\n' < "$REPO_ROOT/VERSION" 2>/dev/null || true)"
+    [ -n "$PORTVER" ] || PORTVER="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+  fi
+  VERSION="v$PORTVER"
+  VOLNAME="Half-Life OldMac $VERSION"
+  OUT="$REPO_ROOT/dist/Half-Life-OldMac-$VERSION.dmg"
+  echo "[make-dmg] version: $VERSION"
+}
 
-# ---- user-facing README and double-click fixer inside the image ---------------
-. "$REPO_ROOT/scripts/make-dmg-docs.sh"
+stamp_provenance() {
+  # --- stamp the port version + full provenance into the bundle -----------------
+  # The build string records WHAT we built from (upstream pins + base engine) and
+  # our build id (git short hash = the exact state of our patches + fat recipe), so
+  # a shipped .app is self-describing. Pins come from the canonical build-pins.sh.
+  . "$REPO_ROOT/scripts/build-pins.sh"
+  OURHASH="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  git -C "$REPO_ROOT" diff --quiet 2>/dev/null || OURHASH="${OURHASH}+dirty"
+  BUILDDATE="$(date +%Y-%m-%d)"
+  BUILD_ONELINE="$(provenance_oneline "$OURHASH" "$BUILDDATE")"
+  GETINFO="Half-Life-OldMac $PORTVER ($BUILD_ONELINE)"
 
-# ---- the shippable, corruption-sensitive files, verified end-to-end ---------
-# hdiutil verify only checks the container's INTERNAL checksum (that its blocks
-# decompress to whatever was stored) - NOT that the stored bytes match our
-# source. A single flipped byte anywhere in the stage->rsync->hdiutil chain
-# passes hdiutil verify and ships a broken binary. So after packaging we mount
-# the finished image and md5 every shipped binary inside it against the local
-# source, retrying on mismatch and failing loud if it can't be made clean.
-SHIP_LIST="$STAGE/ship-files.txt"
-cat > "$SHIP_LIST" <<'LIST'
+  APPRES="$IMG/Half-Life.app/Contents/Resources"
+
+  # The slice list is MEASURED off the binary that is about to ship, not declared.
+  # $ARCHS came from `lipo -info "$BIN"` above, and this script runs on the dev box,
+  # whose lipo can name every architecture we build; the old-lipo cputype fallbacks
+  # exist for the build hosts, not here. Normalised to the " . " separator the rest
+  # of BUILD-INFO uses, and any trailing "(cputype ...)" noise dropped.
+  #
+  # It was a hardcoded literal in build-pins.sh until it under-reported arm64 on a
+  # five-slice release. tests/test-artifact.sh compares this line against lipo, and
+  # that is the check that caught it.
+  SLICE_LINE="$(printf '%s' "$ARCHS" | sed 's/(cputype[^)]*)*//g; s/  */ /g; s/^ //; s/ $//; s/ / . /g')"
+  provenance_table "$OURHASH" "$BUILDDATE" "$PORTVER" "$SLICE_LINE" \
+  	| tee "$IMG/BUILD-INFO.txt" > "$APPRES/BUILD-INFO.txt"
+}
+
+refresh_icons() {
+  # Ship the repo's canonical icons (source of truth), regardless of what the build
+  # box baked into the apps - so an icon fix reaches the DMG without a full rebuild.
+  #
+  # ALL THREE apps, not just the game. This used to refresh Half-Life.app only and
+  # merely VERIFY the other two, so the mod installer and the system report kept
+  # whatever icon was baked in whenever they were last built. New artwork landed,
+  # the game got it, and those two silently shipped icons weeks older. Their build
+  # dirs are not rebuilt by build-all.sh either, so nothing else would have caught
+  # it.
+  for pair in "${ICON_PAIRS[@]}"; do
+    appname="${pair%%:*}"; icnsname="${pair##*:}"
+    [ -d "$IMG/$appname" ] || continue
+    [ -f "$REPO_ROOT/MacOSX/$icnsname" ] || continue
+    cp "$REPO_ROOT/MacOSX/$icnsname" "$IMG/$appname/Contents/Resources/$icnsname"
+    # Copying the file is NOT enough: without CFBundleIconFile the Finder ignores
+    # it entirely and draws the blank generic app icon. make-app.sh only wrote that
+    # key when it was handed an icon argument, so a bundle assembled without one
+    # shipped iconless and looked like an icon-rendering bug rather than a missing
+    # plist entry. Set it here too, so the release is right regardless of how the
+    # bundle was assembled.
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile $icnsname" "$IMG/$appname/Contents/Info.plist" 2>/dev/null \
+      || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string $icnsname" "$IMG/$appname/Contents/Info.plist"
+    echo "[make-dmg] icon refreshed from repo: $appname -> $icnsname"
+  done
+}
+
+check_icons() {
+  # Refuse to ship an app that will draw as a blank generic icon. Both halves have
+  # to be true - the .icns present in Resources AND named by CFBundleIconFile - and
+  # it is exactly the combination that failed silently before.
+  for pair in "${ICON_PAIRS[@]}"; do
+    appname="${pair%%:*}"; icnsname="${pair##*:}"
+    [ -d "$IMG/$appname" ] || continue
+    [ -f "$IMG/$appname/Contents/Resources/$icnsname" ] || {
+      echo "[make-dmg] $appname is missing Resources/$icnsname" >&2; exit 1; }
+    got=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$IMG/$appname/Contents/Info.plist" 2>/dev/null || true)
+    [ "$got" = "$icnsname" ] || {
+      echo "[make-dmg] $appname CFBundleIconFile is '${got:-<unset>}', expected '$icnsname'" >&2; exit 1; }
+    echo "[make-dmg] icon OK: $appname -> $icnsname"
+  done
+}
+
+force_console_launcher() {
+  # Guarantee the developer console is reachable on EVERY machine: mainui is patched to show
+  # the on-screen "Console" menu button UNCONDITIONALLY, and the launcher passes `-console`
+  # (sets host.allow_console for the ~ overlay + the menu button; developer stays 0, so no
+  # on-screen notify spam and no verbose logging). Enforce it here (idempotent) rather than
+  # depend on how the app was assembled: migrate any stale `-dev 1` launcher to `-console`,
+  # or insert `-console` if neither flag is present.
+  LAUNCHER="$IMG/Half-Life.app/Contents/MacOS/xash3d"
+  if [ -f "$LAUNCHER" ]; then
+    if grep -q -- "-dev 1" "$LAUNCHER"; then
+      sed -i '' 's|xash3d.bin" -dev 1 |xash3d.bin" -console |' "$LAUNCHER"
+      echo "[make-dmg] launcher: migrated -dev 1 -> -console"
+    elif ! grep -q -- "-console" "$LAUNCHER"; then
+      sed -i '' 's|xash3d.bin" |xash3d.bin" -console |' "$LAUNCHER"
+      echo "[make-dmg] launcher: inserted -console"
+    fi
+  fi
+}
+
+ship_configs() {
+  # Ship the repo's canonical userconfig.cfg (renderer-safe defaults + the con_notifytime 0
+  # override that hides the on-screen notify area - normal console messages notify regardless
+  # of developer mode), regardless of what the build box staged into valve/.
+  if [ -f "$REPO_ROOT/configs/userconfig.cfg" ]; then
+    cp "$REPO_ROOT/configs/userconfig.cfg" "$IMG/$GAMEDATA/userconfig.cfg"
+    echo "[make-dmg] $GAMEDATA/userconfig.cfg: shipped repo canonical"
+  fi
+
+  # First-run key bindings: WASD movement instead of Valve's 1998 arrow-only
+  # defaults. Lives at the rodir valve/ level, the lowest-priority searchpath, so
+  # the engine only sees it on a machine with no config.cfg of its own; the
+  # player's own config always outranks it.
+  if [ -f "$REPO_ROOT/configs/config.cfg" ]; then
+    cp "$REPO_ROOT/configs/config.cfg" "$IMG/$GAMEDATA/config.cfg"
+    echo "[make-dmg] $GAMEDATA/config.cfg: shipped first-run binds (WASD)"
+  fi
+}
+
+stamp_plists() {
+  # Stamp ALL THREE bundles, not just the game. Get Info on the mod installer and
+  # the system report app used to show no version and no provenance at all, which
+  # is unhelpful precisely when someone is reporting a problem with one of them.
+  PB=/usr/libexec/PlistBuddy
+  COPYRIGHT="Half-Life is a trademark of Valve. No Valve game content is included. Unofficial fan project."
+  for b in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app"; do
+    PLIST="$IMG/$b/Contents/Info.plist"
+    [ -f "$PLIST" ] || continue
+    $PB -c "Set :CFBundleShortVersionString $PORTVER" "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleShortVersionString string $PORTVER" "$PLIST"
+    $PB -c "Set :CFBundleVersion $PORTVER"            "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleVersion string $PORTVER" "$PLIST"
+    $PB -c "Set :CFBundleGetInfoString $GETINFO"      "$PLIST" 2>/dev/null || $PB -c "Add :CFBundleGetInfoString string $GETINFO" "$PLIST"
+    $PB -c "Set :NSHumanReadableCopyright $COPYRIGHT" "$PLIST" 2>/dev/null || $PB -c "Add :NSHumanReadableCopyright string $COPYRIGHT" "$PLIST"
+    # 10.3.9, not 10.3.0: every PowerPC slice is built against the 10.3.9 SDK, so a
+    # 10.3.5 machine would otherwise launch and fail with no explanation. Set here
+    # as well as in each build script, so it holds however the bundle was assembled.
+    $PB -c "Set :LSMinimumSystemVersion 10.3.9" "$PLIST" 2>/dev/null || $PB -c "Add :LSMinimumSystemVersion string 10.3.9" "$PLIST"
+    echo "[make-dmg] stamped $b: $PORTVER"
+  done
+}
+
+verify_build_stamp() {
+  # Last chance to catch a stale build before a disk image exists. make-app.sh
+  # copied in the stamp make-universal.sh wrote after reading it back from all three
+  # slices, so if it disagrees with build-pins.sh here then the app being packaged
+  # was not built from the pinned source, whatever the mtimes say.
+  STAMP_FILE="$IMG/Half-Life.app/Contents/Resources/BUILD-STAMP"
+  if [ -f "$STAMP_FILE" ]; then
+  	APP_STAMP="$( tr -d " \t\n" < "$STAMP_FILE" )"
+  	if [ "$APP_STAMP" != "$PIN_ENGINE_COMMIT" ]; then
+  		echo "[make-dmg] FATAL: the app was built from $APP_STAMP" >&2
+  		echo "           build-pins.sh says            $PIN_ENGINE_COMMIT" >&2
+  		echo "           Re-run scripts/build-all.sh on the build host." >&2
+  		exit 1
+  	fi
+  	echo "[make-dmg] build stamp verified against the pin: $( short "$APP_STAMP" )"
+  else
+  	echo "[make-dmg] FATAL: the app carries no BUILD-STAMP." >&2
+  	echo "           Every app built by the current make-app.sh has one, so this bundle" >&2
+  	echo "           is stale. This is not hypothetical: SRC_HOST is chosen as the first" >&2
+  	echo "           build host that HAPPENS to hold an app, so a mini left holding an" >&2
+  	echo "           older dist/ gets picked over the one that just built. Re-run" >&2
+  	echo "           scripts/build-all.sh on the host you mean, or set SRC_HOST." >&2
+  	exit 1
+  fi
+
+  echo "[make-dmg] build id - $BUILD_ONELINE"
+}
+
+write_ship_list() {
+  # ---- the shippable, corruption-sensitive files, verified end-to-end ---------
+  # hdiutil verify only checks the container's INTERNAL checksum (that its blocks
+  # decompress to whatever was stored) - NOT that the stored bytes match our
+  # source. A single flipped byte anywhere in the stage->rsync->hdiutil chain
+  # passes hdiutil verify and ships a broken binary. So after packaging we mount
+  # the finished image and md5 every shipped binary inside it against the local
+  # source, retrying on mismatch and failing loud if it can't be made clean.
+  SHIP_LIST="$STAGE/ship-files.txt"
+  cat > "$SHIP_LIST" <<'LIST'
 Half-Life.app/Contents/MacOS/xash3d
 Half-Life.app/Contents/MacOS/xash3d.bin
 Half-Life.app/Contents/MacOS/libxash.dylib
@@ -467,148 +501,156 @@ Half-Life.app/Contents/Resources/Half-Life/valve/dlls/hl_amd64.dylib
 Half-Life.app/Contents/Resources/Half-Life/valve/dlls/hl.dylib
 Half-Life.app/Contents/Resources/Half-Life/valve/userconfig.cfg
 LIST
-# The corruption this list exists to catch is exactly as fatal in the arm64
-# pair, when it shipped, as in any other. The unsuffixed pair above is i386.
-if [ "$HAVE_ARM64" = 1 ]; then
-  cat >> "$SHIP_LIST" <<'LIST'
+  # The corruption this list exists to catch is exactly as fatal in the arm64
+  # pair, when it shipped, as in any other. The unsuffixed pair above is i386.
+  if [ "$HAVE_ARM64" = 1 ]; then
+    cat >> "$SHIP_LIST" <<'LIST'
 Half-Life.app/Contents/Resources/Half-Life/valve/cl_dlls/client_arm64.dylib
 Half-Life.app/Contents/Resources/Half-Life/valve/dlls/hl_arm64.dylib
 LIST
-fi
-
-# Every mod dylib we ship gets the same byte-for-byte treatment as the engine.
-# That is ~130 MB across 48 files, and it is the point: the corruption this check
-# exists to catch (a single flipped byte surviving hdiutil verify) is exactly as
-# fatal in a mod's game code as in the engine's.
-if [ "$SHIP_SR_APP" = yes ]; then
-  SRBIN="$IMG/Half-Life System Report.app/Contents/MacOS/HalfLifeSystemReport"
-  [ -f "$SRBIN" ] || { echo "[make-dmg] system report app has no executable" >&2; exit 1; }
-  echo "[make-dmg] system report slices: $(archs_of "$SRBIN")"
-  echo "Half-Life System Report.app/Contents/MacOS/HalfLifeSystemReport" >> "$SHIP_LIST"
-fi
-
-if [ "$SHIP_MODS_APP" = yes ]; then
-  MODSBIN="$IMG/Half-Life Mods.app/Contents/MacOS/HalfLifeMods"
-  [ -f "$MODSBIN" ] || { echo "[make-dmg] mod installer has no executable - check SRC_MODS_APP" >&2; exit 1; }
-  MODARCHS=$(archs_of "$MODSBIN")
-  case " $MODARCHS " in
-    *" ppc "*) ;; *) echo "[make-dmg] mod installer missing its ppc slice (got: ${MODARCHS:-none})" >&2; exit 1;;
-  esac
-  case " $MODARCHS " in
-    *" x86_64 "*) ;; *) echo "[make-dmg] mod installer missing its x86_64 slice (got: ${MODARCHS:-none})" >&2; exit 1;;
-  esac
-  echo "[make-dmg] mod installer slices: $MODARCHS"
-
-  echo "Half-Life Mods.app/Contents/MacOS/HalfLifeMods" >> "$SHIP_LIST"
-  nmods=0
-  for d in "$IMG/Half-Life Mods.app/Contents/Resources/mods"/*/; do
-    [ -d "$d" ] || continue
-    b="$(basename "$d")"
-    for role in server client; do
-      f="$d$role.dylib"
-      [ -f "$f" ] || { echo "[make-dmg] mod $b is missing $role.dylib" >&2; exit 1; }
-      a=$(archs_of "$f")
-      case " $a " in *" ppc "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat ppc (got: ${a:-none})" >&2; exit 1;; esac
-      case " $a " in *" i386 "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat i386 (got: ${a:-none})" >&2; exit 1;; esac
-      case " $a " in *" x86_64 "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat x86_64 (got: ${a:-none})" >&2; exit 1;; esac
-      if [ "$HAVE_ARM64" = 1 ]; then
-        case " $a " in *" arm64 "*) ;; *) echo "[make-dmg] mod $b $role.dylib has no arm64 slice beside an arm64 engine (got: ${a:-none})" >&2; exit 1;; esac
-      fi
-      echo "Half-Life Mods.app/Contents/Resources/mods/$b/$role.dylib" >> "$SHIP_LIST"
-    done
-    nmods=$((nmods + 1))
-  done
-  echo "[make-dmg] mod builds bundled and arch-checked: $nmods"
-fi
-
-# md5 of a local file: BSD md5 on a Mac, md5sum on Linux.
-md5f() { if command -v md5 >/dev/null 2>&1; then md5 "$1" | awk '{print $NF}'; else md5sum "$1" | awk '{print $1}'; fi; }
-SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
-# ---- ad-hoc code-sign the staged bundles ---------------------------------
-# macOS on arm64 refuses to map a page whose code signature does not validate
-# and kills the process with CODESIGNING / Invalid Page. Signing also gives each
-# bundle a stable identity, so macOS stops re-asking for Desktop/Documents
-# access on every launch, which it does for an app it cannot identify.
-#
-# All THREE apps are signed, not just the game: the Mods app and the System
-# Report app are launched by the user too.
-#
-# Order is not optional: codesign validates a bundle's nested code when it signs
-# the bundle, so anything inside must already be signed. Plain dylibs first,
-# then each framework as a DIRECTORY, then the .app last. The 25 mod dylib pairs
-# are dlopen'd, so they need signing as well.
-#
-# Signed here rather than on DMG_HOST, which is a Tiger G4 with no codesign and
-# no notion of arm64, and before the checksums so the end-to-end byte
-# verification hashes the files exactly as they will ship.
-if command -v codesign >/dev/null 2>&1; then
-	echo "[make-dmg] ad-hoc code-signing the staged bundles"
-	find "$IMG" -type f \( -name '*.dylib' -o -name '*.so' \) -not -path '*.framework/*' -print0 2>/dev/null \
-	  | while IFS= read -r -d '' f; do codesign --force --sign - "$f" >/dev/null 2>&1 || true; done
-	find "$IMG" -type d -name '*.framework' -print0 2>/dev/null \
-	  | while IFS= read -r -d '' fw; do
-			for stray in "$fw"/*; do
-				[ -L "$stray" ] && continue
-				[ "$(basename "$stray")" = "Versions" ] && continue
-				mkdir -p "$fw/Versions/A/Resources"
-				mv "$stray" "$fw/Versions/A/Resources/" 2>/dev/null || true
-			done
-			codesign --force --sign - "$fw" >/dev/null 2>&1 || true
-		done
-	# xash3d is a shell launcher; xash3d.bin is the Mach-O it execs. Sign the
-	# real binary, then the bundle.
-	for app in "$IMG"/*.app; do
-		[ -d "$app" ] || continue
-		[ -f "$app/Contents/MacOS/xash3d.bin" ] && \
-			codesign --force --sign - "$app/Contents/MacOS/xash3d.bin" >/dev/null 2>&1 || true
-		codesign --force --sign - "$app" >/dev/null 2>&1 || true
-		codesign -v "$app" >/dev/null 2>&1 \
-		  || { echo "[make-dmg] FATAL: $(basename "$app") signature does not validate" >&2; exit 1; }
-	done
-	echo "[make-dmg] signatures verified on all three bundles"
-else
-	echo "[make-dmg] WARN: no codesign here; the bundles will NOT run on Apple Silicon" >&2
-fi
-
-# ---- Finder window layout ----------------------------------------------------
-# Built HERE and shipped as data, so the image is still created on the Tiger G4
-# with -format UDZO. A .DS_Store is just a file in the staged folder and
-# `hdiutil create -srcfolder` below packages it like any other. Tiger has no
-# create-dmg and no way to install one, which is why this is not done there.
-# Never fatal: an unstyled image is a cosmetic loss, not a broken release.
-# scripts/make-dmg-layout.sh, issue #23.
-if [ -x "$REPO_ROOT/scripts/make-dmg-layout.sh" ]; then
-  if "$REPO_ROOT/scripts/make-dmg-layout.sh" "$VOLNAME" "$IMG/.DS_Store"; then
-    echo "[make-dmg] Finder layout staged"
-  else
-    echo "[make-dmg] NOTE: no Finder layout (see above); image will be unstyled" >&2
-    rm -f "$IMG/.DS_Store"
   fi
-fi
+}
+
+add_system_report_to_ship_list() {
+  if [ "$SHIP_SR_APP" = yes ]; then
+    SRBIN="$IMG/Half-Life System Report.app/Contents/MacOS/HalfLifeSystemReport"
+    [ -f "$SRBIN" ] || { echo "[make-dmg] system report app has no executable" >&2; exit 1; }
+    echo "[make-dmg] system report slices: $(archs_of "$SRBIN")"
+    echo "Half-Life System Report.app/Contents/MacOS/HalfLifeSystemReport" >> "$SHIP_LIST"
+  fi
+}
+
+add_mods_to_ship_list() {
+  # Every mod dylib we ship gets the same byte-for-byte treatment as the engine.
+  # That is ~130 MB across 48 files, and it is the point: the corruption this check
+  # exists to catch (a single flipped byte surviving hdiutil verify) is exactly as
+  # fatal in a mod's game code as in the engine's.
+  if [ "$SHIP_MODS_APP" = yes ]; then
+    MODSBIN="$IMG/Half-Life Mods.app/Contents/MacOS/HalfLifeMods"
+    [ -f "$MODSBIN" ] || { echo "[make-dmg] mod installer has no executable - check SRC_MODS_APP" >&2; exit 1; }
+    MODARCHS=$(archs_of "$MODSBIN")
+    case " $MODARCHS " in
+      *" ppc "*) ;; *) echo "[make-dmg] mod installer missing its ppc slice (got: ${MODARCHS:-none})" >&2; exit 1;;
+    esac
+    case " $MODARCHS " in
+      *" x86_64 "*) ;; *) echo "[make-dmg] mod installer missing its x86_64 slice (got: ${MODARCHS:-none})" >&2; exit 1;;
+    esac
+    echo "[make-dmg] mod installer slices: $MODARCHS"
+
+    echo "Half-Life Mods.app/Contents/MacOS/HalfLifeMods" >> "$SHIP_LIST"
+    nmods=0
+    for d in "$IMG/Half-Life Mods.app/Contents/Resources/mods"/*/; do
+      [ -d "$d" ] || continue
+      b="$(basename "$d")"
+      for role in server client; do
+        f="$d$role.dylib"
+        [ -f "$f" ] || { echo "[make-dmg] mod $b is missing $role.dylib" >&2; exit 1; }
+        a=$(archs_of "$f")
+        case " $a " in *" ppc "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat ppc (got: ${a:-none})" >&2; exit 1;; esac
+        case " $a " in *" i386 "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat i386 (got: ${a:-none})" >&2; exit 1;; esac
+        case " $a " in *" x86_64 "*) ;; *) echo "[make-dmg] mod $b $role.dylib is not fat x86_64 (got: ${a:-none})" >&2; exit 1;; esac
+        if [ "$HAVE_ARM64" = 1 ]; then
+          case " $a " in *" arm64 "*) ;; *) echo "[make-dmg] mod $b $role.dylib has no arm64 slice beside an arm64 engine (got: ${a:-none})" >&2; exit 1;; esac
+        fi
+        echo "Half-Life Mods.app/Contents/Resources/mods/$b/$role.dylib" >> "$SHIP_LIST"
+      done
+      nmods=$((nmods + 1))
+    done
+    echo "[make-dmg] mod builds bundled and arch-checked: $nmods"
+  fi
+}
+
+sign_bundles() {
+  # ---- ad-hoc code-sign the staged bundles ---------------------------------
+  # macOS on arm64 refuses to map a page whose code signature does not validate
+  # and kills the process with CODESIGNING / Invalid Page. Signing also gives each
+  # bundle a stable identity, so macOS stops re-asking for Desktop/Documents
+  # access on every launch, which it does for an app it cannot identify.
+  #
+  # All THREE apps are signed, not just the game: the Mods app and the System
+  # Report app are launched by the user too.
+  #
+  # Order is not optional: codesign validates a bundle's nested code when it signs
+  # the bundle, so anything inside must already be signed. Plain dylibs first,
+  # then each framework as a DIRECTORY, then the .app last. The 25 mod dylib pairs
+  # are dlopen'd, so they need signing as well.
+  #
+  # Signed here rather than on DMG_HOST, which is a Tiger G4 with no codesign and
+  # no notion of arm64, and before the checksums so the end-to-end byte
+  # verification hashes the files exactly as they will ship.
+  if command -v codesign >/dev/null 2>&1; then
+  	echo "[make-dmg] ad-hoc code-signing the staged bundles"
+  	find "$IMG" -type f \( -name '*.dylib' -o -name '*.so' \) -not -path '*.framework/*' -print0 2>/dev/null \
+  	  | while IFS= read -r -d '' f; do codesign --force --sign - "$f" >/dev/null 2>&1 || true; done
+  	find "$IMG" -type d -name '*.framework' -print0 2>/dev/null \
+  	  | while IFS= read -r -d '' fw; do
+  			for stray in "$fw"/*; do
+  				[ -L "$stray" ] && continue
+  				[ "$(basename "$stray")" = "Versions" ] && continue
+  				mkdir -p "$fw/Versions/A/Resources"
+  				mv "$stray" "$fw/Versions/A/Resources/" 2>/dev/null || true
+  			done
+  			codesign --force --sign - "$fw" >/dev/null 2>&1 || true
+  		done
+  	# xash3d is a shell launcher; xash3d.bin is the Mach-O it execs. Sign the
+  	# real binary, then the bundle.
+  	for app in "$IMG"/*.app; do
+  		[ -d "$app" ] || continue
+  		[ -f "$app/Contents/MacOS/xash3d.bin" ] && \
+  			codesign --force --sign - "$app/Contents/MacOS/xash3d.bin" >/dev/null 2>&1 || true
+  		codesign --force --sign - "$app" >/dev/null 2>&1 || true
+  		codesign -v "$app" >/dev/null 2>&1 \
+  		  || { echo "[make-dmg] FATAL: $(basename "$app") signature does not validate" >&2; exit 1; }
+  	done
+  	echo "[make-dmg] signatures verified on all three bundles"
+  else
+  	echo "[make-dmg] WARN: no codesign here; the bundles will NOT run on Apple Silicon" >&2
+  fi
+}
+
+stage_finder_layout() {
+  # ---- Finder window layout ----------------------------------------------------
+  # Built HERE and shipped as data, so the image is still created on the Tiger G4
+  # with -format UDZO. A .DS_Store is just a file in the staged folder and
+  # `hdiutil create -srcfolder` below packages it like any other. Tiger has no
+  # create-dmg and no way to install one, which is why this is not done there.
+  # Never fatal: an unstyled image is a cosmetic loss, not a broken release.
+  # scripts/make-dmg-layout.sh, issue #23.
+  if [ -x "$REPO_ROOT/scripts/make-dmg-layout.sh" ]; then
+    if "$REPO_ROOT/scripts/make-dmg-layout.sh" "$VOLNAME" "$IMG/.DS_Store"; then
+      echo "[make-dmg] Finder layout staged"
+    else
+      echo "[make-dmg] NOTE: no Finder layout (see above); image will be unstyled" >&2
+      rm -f "$IMG/.DS_Store"
+    fi
+  fi
+}
 
 src_sums() { while IFS= read -r f; do
   printf '%s  %s\n' "$(md5f "$IMG/$f")" "$f"; done < "$SHIP_LIST" | sort; }
-SRC_SUMS="$(src_sums)"
 
-mkdir -p "$REPO_ROOT/dist"
-REMOTE="/tmp/hl-dmg-$VERSION"
+build_and_verify_image() {
+  SRC_SUMS="$(src_sums)"
 
-attempt=0; verified=no
-while [ "$attempt" -lt 3 ]; do
-  attempt=$((attempt + 1))
-  echo "[make-dmg] attempt $attempt/3: ship staged image to $DMG_HOST and run hdiutil"
-  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
-  rsync -a -e "ssh $SSH_OPTS" "$IMG/" "$DMG_HOST:$REMOTE/img/"
-  scp -q "$SHIP_LIST" "$DMG_HOST:$REMOTE/ship-files.txt"
-  # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
-  ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
-    hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
-      -ov -format UDZO '$REMOTE/out.dmg' >/dev/null && \
-    hdiutil verify '$REMOTE/out.dmg' >/dev/null"
+  mkdir -p "$REPO_ROOT/dist"
+  REMOTE="/tmp/hl-dmg-$VERSION"
 
-  # md5 the shipped files INSIDE the finished image (mount -> hash -> detach) at
-  # a private mountpoint (not /Volumes) to dodge any stale same-name mount.
-  DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF'
+  attempt=0; verified=no
+  while [ "$attempt" -lt 3 ]; do
+    attempt=$((attempt + 1))
+    echo "[make-dmg] attempt $attempt/3: ship staged image to $DMG_HOST and run hdiutil"
+    ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
+    rsync -a -e "ssh $SSH_OPTS" "$IMG/" "$DMG_HOST:$REMOTE/img/"
+    scp -q "$SHIP_LIST" "$DMG_HOST:$REMOTE/ship-files.txt"
+    # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
+    ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
+      hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
+        -ov -format UDZO '$REMOTE/out.dmg' >/dev/null && \
+      hdiutil verify '$REMOTE/out.dmg' >/dev/null"
+
+    # md5 the shipped files INSIDE the finished image (mount -> hash -> detach) at
+    # a private mountpoint (not /Volumes) to dodge any stale same-name mount.
+    DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF'
 REM="$1"; MP="$REM/mnt"
 mkdir -p "$MP"
 hdiutil detach "$MP" >/dev/null 2>&1 || true
@@ -618,27 +660,55 @@ while IFS= read -r f; do
 done < "$REM/ship-files.txt" | sort
 hdiutil detach "$MP" >/dev/null 2>&1 || hdiutil detach -force "$MP" >/dev/null 2>&1 || true
 REMOTE_EOF
-) || { DMG_SUMS="ssh/hdiutil step failed"; echo "[make-dmg] WARNING: remote verify step failed (attempt $attempt)" >&2; }
-  if [ "$DMG_SUMS" = "$SRC_SUMS" ]; then verified=yes; break; fi
-  echo "[make-dmg] WARNING: DMG contents differ from source (attempt $attempt) - retrying" >&2
-  echo "--- source ---"; echo "$SRC_SUMS"
-  echo "--- in dmg ---"; echo "$DMG_SUMS"
-done
+  ) || { DMG_SUMS="ssh/hdiutil step failed"; echo "[make-dmg] WARNING: remote verify step failed (attempt $attempt)" >&2; }
+    if [ "$DMG_SUMS" = "$SRC_SUMS" ]; then verified=yes; break; fi
+    echo "[make-dmg] WARNING: DMG contents differ from source (attempt $attempt) - retrying" >&2
+    echo "--- source ---"; echo "$SRC_SUMS"
+    echo "--- in dmg ---"; echo "$DMG_SUMS"
+  done
 
-[ "$verified" = yes ] || {
-  echo "[make-dmg] FATAL: could not produce an uncorrupted DMG after $attempt attempts on $DMG_HOST." >&2
-  echo "           The build host may have a failing disk/RAM. Try a different DMG_HOST." >&2
-  exit 1
+  [ "$verified" = yes ] || {
+    echo "[make-dmg] FATAL: could not produce an uncorrupted DMG after $attempt attempts on $DMG_HOST." >&2
+    echo "           The build host may have a failing disk/RAM. Try a different DMG_HOST." >&2
+    exit 1
 }
 echo "[make-dmg] verified: engine + game code inside the DMG match source byte-for-byte"
+}
 
-# Fetch the container back and confirm scp didn't corrupt it in transit either.
-scp -q "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
-RMT_MD5=$(ssh $SSH_OPTS "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
-LCL_MD5=$(md5f "$OUT")
-[ "$RMT_MD5" = "$LCL_MD5" ] || { echo "[make-dmg] FATAL: scp corrupted $OUT ($RMT_MD5 != $LCL_MD5)" >&2; exit 1; }
-ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || echo "[make-dmg] note: could not remove $REMOTE on $DMG_HOST" >&2
+fetch_dmg_back() {
+  # Fetch the container back and confirm scp didn't corrupt it in transit either.
+  scp -q "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
+  RMT_MD5=$(ssh $SSH_OPTS "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
+  LCL_MD5=$(md5f "$OUT")
+  [ "$RMT_MD5" = "$LCL_MD5" ] || { echo "[make-dmg] FATAL: scp corrupted $OUT ($RMT_MD5 != $LCL_MD5)" >&2; exit 1; }
+  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || echo "[make-dmg] note: could not remove $REMOTE on $DMG_HOST" >&2
+}
 
-echo "[make-dmg] OK - $OUT"
-echo "           container md5 $LCL_MD5, contents verified vs source, built on $DMG_HOST"
-ls -lh "$OUT"
+report_result() {
+  echo "[make-dmg] OK - $OUT"
+  echo "           container md5 $LCL_MD5, contents verified vs source, built on $DMG_HOST"
+  ls -lh "$OUT"
+}
+
+pick_source_host
+claim_hosts "$@"
+make_stage
+fetch_apps
+check_game_bundle
+resolve_version "$@"
+stamp_provenance
+refresh_icons
+check_icons
+force_console_launcher
+ship_configs
+stamp_plists
+verify_build_stamp
+. "$REPO_ROOT/scripts/make-dmg-docs.sh"
+write_ship_list
+add_system_report_to_ship_list
+add_mods_to_ship_list
+sign_bundles
+stage_finder_layout
+build_and_verify_image
+fetch_dmg_back
+report_result

@@ -130,36 +130,38 @@ retry3 () {
 #
 # which is the one remedy that cannot help: the sync already worked. That has
 # cost a build round trip. Catch it here, where the fix is, and say what it is.
+# The manifest lists exactly the scripts/ entries of FILES (minus the manifest
+# itself): FILES is the one list of drivers, the manifest is derived from it.
+manifest_names () {
+	for f in $FILES; do
+		case "$f" in
+		scripts/driver-manifest.md5) ;;
+		scripts/*) echo "${f#scripts/}" ;;
+		esac
+	done
+}
+
+write_manifest () {
+	manifest_names | while read -r name; do
+		printf '%s  %s\n' "$( local_md5 "$ROOT/scripts/$name" )" "$name"
+	done
+}
+
 check_manifest () {
 	man="$ROOT/scripts/driver-manifest.md5"
 	[ -f "$man" ] || { echo "!! missing scripts/driver-manifest.md5" >&2; return 1; }
-
-	stale=""
-	while read -r want name; do
-		[ -n "${name:-}" ] || continue
-		got=$( local_md5 "$ROOT/scripts/$name" 2>/dev/null || echo missing )
-		[ "$got" = "$want" ] || stale="$stale $name"
-	done < "$man"
-
-	[ -z "$stale" ] && return 0
-
-	echo "!! scripts/driver-manifest.md5 does not match these drivers:" >&2
-	for f in $stale; do echo "     $f" >&2; done
+	write_manifest > "$man.want"
+	if cmp -s "$man" "$man.want"; then rm -f "$man.want"; return 0; fi
+	rm -f "$man.want"
+	echo "!! scripts/driver-manifest.md5 does not match FILES and the drivers." >&2
 	echo "   The build host would refuse the build and blame this script." >&2
-	echo "   Regenerate the digests first:" >&2
-	echo "     scripts/sync-build-host.sh --refresh-manifest" >&2
+	echo "   Regenerate it first: scripts/sync-build-host.sh --refresh-manifest" >&2
 	return 1
 }
 
 refresh_manifest () {
 	man="$ROOT/scripts/driver-manifest.md5"
-	tmp="$man.new"
-	: > "$tmp"
-	while read -r _ name; do
-		[ -n "${name:-}" ] || continue
-		printf '%s  %s\n' "$( local_md5 "$ROOT/scripts/$name" )" "$name" >> "$tmp"
-	done < "$man"
-	mv "$tmp" "$man"
+	write_manifest > "$man.new" && mv "$man.new" "$man"
 	echo "== scripts/driver-manifest.md5 regenerated =="
 	exit 0
 }
