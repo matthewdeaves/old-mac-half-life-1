@@ -243,10 +243,10 @@ if [ "\$(uname -p)" = "powerpc" ] && { [ "\$(sysctl -n hw.cpusubtype 2>/dev/null
 	# vid_16bit cvar defaults on for a detected G3 and the player can turn it
 	# off in the video menu; the archived choice then sticks, which a profile
 	# flag re-applied every launch could never allow. -bpp 16 / -bpp 32 remain
-	# as bench overrides. Measured 2026-08-18 on yosemite, c0a0: 44.6 fps in
+	# as bench overrides. Measured 2026-08-18 on a Panther G3, c0a0: 44.6 fps in
 	# 16-bit, 36.1 in 32-bit, 30.0 for v1.7.2.
 	# r_shadows ON, issue #50: fresh bench-evidence.sh/bench-compare.sh
-	# baseline on yosemite (v1.9.20, 800x600, c0a0, vsync off), 3 VALID rounds
+	# baseline on a Panther G3 (v1.9.20, 800x600, c0a0, vsync off), 3 VALID rounds
 	# each side: off 36.126 fps mean, on 35.415 fps mean, WORSE by 0.71 fps
 	# (noise band 0.184, real). -2.0% off-cap, far clear of the G3 20fps floor.
 	PROFILE="-ref gl -fullscreen -width 800 -height 600 -gldepth16 -glnostencil -bilinear +r_shadows 1 +gl_singlepass 1"
@@ -282,7 +282,7 @@ else
 		#
 		# ioreg names the actual chip, and unlike system_profiler it works on
 		# Panther too: SPDisplaysDataType is not in "system_profiler
-		# -listDataTypes" on 10.3.9 at all, measured on yosemite, empty output
+		# -listDataTypes" on 10.3.9 at all, measured on a Panther G3, empty output
 		# at exit 0. ATI's Radeon-generation chips are ATY,R<code> or
 		# ATY,RV<code> (RV280 = Radeon 9200, RV351 = 9600/9650, both measured
 		# on this fleet); the Rage 128 (Pro) is ATY,Rage128*, a different
@@ -306,7 +306,7 @@ else
 			if [ "\$(sysctl -n hw.cpusubtype 2>/dev/null)" = "100" ]; then
 				# A G5 provisioned before these pins existed can have BOTH keys
 				# archived at their pre-pin value (0/0), which a seed-if-absent
-				# write never reaches; measured stale on g5-panther, issue #54.
+				# write never reaches; measured stale on a Panther G5, issue #54.
 				# gl_msaa_samples gets the RV280 branch's own FORCE treatment
 				# above, because mainui has no control for it to fight. r_ripple
 				# is different: mainui DOES expose a "Water ripples" checkbox
@@ -395,9 +395,9 @@ else
 			# turned on; no on-cap number taken, same as the G3 decision above.
 			PROFILE="\$PROFILE +r_shadows 1"
 		elif ioreg -l 2>/dev/null | grep -q 'GeForce 9400'; then
-			# GeForce 9400 (mini-sl), issue #50: the "no display, cannot
+			# GeForce 9400 (a Snow Leopard mini), issue #50: the "no display, cannot
 			# produce a valid GL bench" limitation this branch used to cite
-			# (docs/BENCHMARKING.md) is gone - mini-sl now reports a real
+			# (docs/BENCHMARKING.md) is gone - that mini now reports a real
 			# attached display (system_profiler: DP monitor, 1920x1080,
 			# Online: Yes) and bench-evidence.sh returns a hardware
 			# GL_RENDERER ("NVIDIA GeForce 9400 OpenGL Engine"), not the

@@ -107,7 +107,7 @@ done
 # names WHICH OS booted: the G3 does Panther and Tiger, the dual G5 does Panther,
 # Tiger and Leopard, and every partition answers `hostname` identically, so a
 # hostname-labelled row silently merges two operating systems. The ssh alias is
-# the only unique name (yosemite vs yosemite-tiger). fleet-bench.sh passes it
+# the only unique name (two partitions of one G3 share a hostname). fleet-bench.sh passes it
 # with -N; a hand-run bench must pass it too.
 #
 # Checked here, before any filesystem work, so a missing -N fails the same way on
@@ -115,7 +115,7 @@ done
 # tests/test-repo.py enforces against benchmarks/results.csv. Issue #15.
 if [ -z "$NAME" ]; then
 	echo 'bench.sh: -N is required. Label the row with the machine ssh alias,' >&2
-	echo 'bench.sh: e.g. -N yosemite-tiger. Refusing to fall back to hostname,' >&2
+	echo 'bench.sh: e.g. -N <ssh-alias>. Refusing to fall back to hostname,' >&2
 	echo 'bench.sh: which on this fleet names neither the machine nor which' >&2
 	echo 'bench.sh: partition booted. Valid labels: docs/BENCHMARKING.md.' >&2
 	exit 2
@@ -371,7 +371,7 @@ GLREND=$(grep "GL_RENDERER:" "$PLAIN" | tail -1 | sed 's/.*GL_RENDERER: //')
 #    exists to stop: a plausible recorded fact that later gets reasoned from as
 #    a renderer regression.
 #
-#    Measured on mini-sl (10.6.8) on 2026-08-08: GL_RENDERER: Apple Software
+#    Measured on a Snow Leopard mini (10.6.8) on 2026-08-08: GL_RENDERER: Apple Software
 #    Renderer, 4.46 fps, asserting clean on every other count.
 #
 #    The cause is NOT the ssh session. A console user was logged in, WindowServer

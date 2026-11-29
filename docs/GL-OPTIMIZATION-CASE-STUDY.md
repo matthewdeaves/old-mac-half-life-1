@@ -22,8 +22,8 @@ Target: **800×600 fullscreen**, map `c0a0`. All numbers come from the demo-free
 
 Panther has no Xcode/gdb here, but `/usr/bin/sample` attaches to a live PID over
 SSH and prints a symbol-level call tree: no kext, no CHUD, no root.
-`scripts/prof-g3.sh` launches the game headless, loads a map, runs a warmup
-`timerefresh` as a trigger, then `sample`s the long flat-out render that follows.
+A script (since deleted, see git history) launched the game headless, loaded a map, ran a warmup
+`timerefresh` as a trigger, then `sample`d the long flat-out render that followed.
 
 `sample` of the live engine, `c0a0`, 800×600 GL, 30 s @ 10 ms, **2789 main-thread
 samples**:

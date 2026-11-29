@@ -811,6 +811,33 @@ def test_bench_requires_an_explicit_machine_name():
           "wrote the 23 unusable rows in benchmarks/results.csv.")
 
 
+def test_no_fleet_machine_names_in_tooling():
+    """Public repo: scripts, tests and CI name no machine; they ask fleet-hosts.sh."""
+    pat = re.compile(
+        r"\b(yosemite(-tiger)?|sawtooth|quicksilver|mini-g4|imac-g5|g5-(panther|tiger|desktop|leopard)"
+        r"|quad-(tiger|leopard)|mini-sl|mini-intel2?|imac-2019|lion-build1|snow-build1|sequoia-build"
+        r"|g3-(panther|tiger))\b")
+    hits = []
+    for top in ("scripts", "tests", ".github"):
+        for dp, _, files in os.walk(os.path.join(REPO, top)):
+            for fn in files:
+                rel = os.path.relpath(os.path.join(dp, fn), REPO)
+                if rel in ("scripts/shared.sh", "tests/test-repo.py") or not fn.endswith((".sh", ".py", ".yml", ".md", ".conf")):
+                    continue
+                for n, line in enumerate(read(rel).splitlines(), 1):
+                    if pat.search(line):
+                        hits.append("%s:%d" % (rel, n))
+    check("no fleet machine name in scripts/, tests/ or .github/", not hits,
+          "ask scripts/shared.sh fleet-hosts.sh instead:\n" + "\n".join(hits[:20]))
+
+
+def test_text_input_test_uses_bounded_ssh():
+    body = read("tests/test-text-input.sh")
+    bare = [l for l in shell_commands(body) if re.match(r"\s*ssh\b", l)]
+    check("tests/test-text-input.sh sends every ssh through $SSH (BatchMode, ConnectTimeout)",
+          not bare, "\n".join(bare))
+
+
 def main():
     print("repo invariants (%s)" % REPO)
     for fn in (test_mod_tables_agree,
@@ -833,7 +860,9 @@ def main():
                test_issue_templates_reference_real_labels,
                test_every_bench_label_is_registered,
                test_the_label_registry_discriminates,
-               test_bench_requires_an_explicit_machine_name):
+               test_bench_requires_an_explicit_machine_name,
+               test_no_fleet_machine_names_in_tooling,
+               test_text_input_test_uses_bounded_ssh):
         fn()
     print("\n%d passed, %d failed" % (len(PASSED), len(FAILED)))
     return len(FAILED)

@@ -21,6 +21,8 @@ jobs:
         run: python3 tests/test-repo.py -v
       - name: lock-check verdicts
         run: tests/test-lock-check.sh
+      - name: host selection
+        run: tests/test-host-selection.sh
       - name: Tests that need a host, an image or a checkout
         # Each prints SKIP and exits 77 when its input is missing; any other
         # non-zero exit fails the job.

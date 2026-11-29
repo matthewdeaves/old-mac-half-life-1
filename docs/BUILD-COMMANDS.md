@@ -134,7 +134,7 @@ scripts/push-mod-arm64.sh $HOST
 
 scripts/build-server-x86_64.sh                 # Linux server, adr/0013
 scripts/build-server-linux.sh --arch aarch64
-scripts/make-dmg.sh [version-label]            # hdiutil step: Tiger G4 ONLY
+DMG_HOST=<Tiger G4 alias> scripts/make-dmg.sh [version-label]   # hdiutil step: Tiger G4 ONLY
 scripts/pick-bench-host.sh --status
 scripts/deploy-dmg.sh HOST [version]
 scripts/smoke-dmg.sh HOST                      # smoke/bench flow: docs/BENCHMARKING.md

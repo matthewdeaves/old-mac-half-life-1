@@ -1,11 +1,13 @@
 # Tests
 
-Eight layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
+Ten layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
 
 | | Needs | Runs |
 |---|---|---|
 | `test-repo.py` | a checkout and Python 3 | anywhere; CI also runs it on every push, free on a public repo |
 | `test-lock-check.sh` | nothing (stub picker) | anywhere; CI runs it |
+| `test-host-selection.sh` | nothing (fake ssh and fleet table) | anywhere; CI runs it |
+| `test-text-input.sh` | a logged-in GUI fleet machine and a deployed game | after a menu text-field change |
 | `test-artifact.sh` | a Mac and a built `.dmg` | by hand before cutting a release |
 | `test-mod-dylibs.sh` | a Mac and a folder of mod dylibs | on each machine in the fleet |
 | `test-frame.sh` | a deployed game on a fleet machine | after a renderer change, on one machine per class |
@@ -18,7 +20,7 @@ python3 tests/test-repo.py -v
 tests/test-artifact.sh dist/Half-Life-OldMac-v<version>.dmg
 tests/test-mod-dylibs.sh dist/mods
 tests/test-mod-dylibs.sh "/path/to/Half-Life Mods.app/Contents/Resources/mods"
-tests/test-frame.sh quicksilver
+tests/test-frame.sh <alias>
 tests/frame-check.py some-screenshot.png
 ```
 

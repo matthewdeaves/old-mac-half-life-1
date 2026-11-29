@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Intel x86_64 slice of Half-Life (Xash3D FWGS). Floor is 10.6 Snow Leopard.
-# RUN THIS ON AN INTEL LION MINI - either mini-intel or mini-intel2 (identical
+# RUN THIS ON AN INTEL LION MINI - either one (identical
 # Macmini2,1 / 10.7.5 / same toolchain). Proven working 2026-07-22: boots SP,
 # plays the c0a0 opening sequence.
 # It runs LOCALLY on that box and does no ssh of its own, so pick-build-host.sh
@@ -412,7 +412,7 @@ echo "==> [3/3] assemble self-contained play folder"
 # did not put there and cannot regenerate. A comment warned about it and told you
 # to set HL_APP_OUT. That is not a safeguard, it is a note next to an unguarded
 # hole, and it was walked into three times in one afternoon, taking the installed
-# mods on mini-intel with it. A default that destroys data unless you remember a
+# mods on a Lion mini with it. A default that destroys data unless you remember a
 # variable is the wrong default.
 #
 # Nothing downstream needs this folder: make-universal.sh reads dist/lion-x86_64.
@@ -424,7 +424,7 @@ ASSETS="${HL_VALVE:-$HOME/hl-assets/valve}"   # retail valve/ (from the GOTY ISO
 # The retail copy is a convenience for playing the raw slice here, not a build
 # input, and it is not ours to regenerate. A mini that has lost it must not fail
 # the release build over a folder nothing downstream reads. Measured 2026-09-07:
-# mini-intel had no ~/hl-assets and build-all stopped after a clean x86_64 build.
+# a Lion mini had no ~/hl-assets and build-all stopped after a clean x86_64 build.
 if [ ! -d "$ASSETS" ]; then
 	echo "==> skipped: no retail valve/ at $ASSETS, so no play folder (set HL_VALVE to stage one)"
 	echo "    dist/lion-x86_64 is complete and is what make-universal.sh reads."

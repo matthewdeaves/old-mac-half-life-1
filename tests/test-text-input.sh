@@ -36,7 +36,7 @@
 #   config.cfg is backed up and restored, so the machine's own player name is
 #   not disturbed.
 #
-# MEASURED A/B on g5-panther (dual PowerMac G5, 10.3.9), 2026-08-28, this exact
+# MEASURED A/B on a dual PowerMac G5 booted into 10.3.9, 2026-08-28, this exact
 # script, same machine, same sequence, only libmenu.dylib differing:
 #
 #   pre-fix  (md5 9ceae18169c8a4c8a19a0213c15c3a26): pass 2 killed the process,
@@ -61,18 +61,19 @@
 # xash3d.bin over ssh on 10.3 aborts in HIServices before reaching the menu,
 # which looks like a crash and is not one.
 #
-# usage: scripts/test-text-input.sh <machine>
+# usage: tests/test-text-input.sh <machine>
 #   machine: any PowerPC or Intel alias smoke-dmg.sh knows. Hotkey 'm' for
 #   Multiplayer is from 3rdparty/mainui/controls/PicButton.cpp's g_hotkeys[],
 #   not guessed.
 set -euo pipefail
 HOST="${1:?usage: $0 <machine>}"
 
-_PICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pick-bench-host.sh"
+_PICK="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/pick-bench-host.sh"
 if [ "${RETRO_BENCH_LOCK:-}" != "$HOST" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
 	export RETRO_BENCH_LOCK="$HOST"
 	exec "$_PICK" --run "$HOST" "test-text-input" -- "$0" "$@"
 fi
+SSH="ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 DEST_DIR="${DEST_DIR:-/Applications/Half-Life}"
 case "$DEST_DIR" in
   /*) DEST="$DEST_DIR" ;;
@@ -81,36 +82,36 @@ esac
 CFG="$DEST/valve/config.cfg"
 LOG="$DEST/last-run.log"
 
-osa()   { ssh "$HOST" "osascript -e 'tell application \"System Events\" to $1'" >/dev/null 2>&1 || true; }
+osa()   { $SSH "$HOST" "osascript -e 'tell application \"System Events\" to $1'" >/dev/null 2>&1 || true; }
 # grep -c prints 0 AND exits 1 when nothing matches, so the fallback has to be
 # inside the remote shell or this emits two lines and every numeric test below
 # gets a two-line string.
-alive() { ssh "$HOST" "ps -axww | grep -c '[x]ash3d.bin' || true" 2>/dev/null; }
+alive() { $SSH "$HOST" "ps -axww | grep -c '[x]ash3d.bin' || true" 2>/dev/null; }
 
 # Always put config.cfg back, however this exits.
 restore_cfg() {
-	ssh "$HOST" "[ -f $CFG.testbak ] && mv -f $CFG.testbak $CFG" >/dev/null 2>&1 || true
+	$SSH "$HOST" "[ -f $CFG.testbak ] && mv -f $CFG.testbak $CFG" >/dev/null 2>&1 || true
 }
 # PIPE included deliberately: piping this script into `head` closes the pipe
 # early, and without PIPE the trap never ran and the machine was left with its
 # player name set to "Player" and a stale config.cfg.testbak beside it.
-trap 'ssh "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true" >/dev/null 2>&1 || true; restore_cfg' EXIT INT TERM PIPE
+trap '$SSH "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true" >/dev/null 2>&1 || true; restore_cfg' EXIT INT TERM PIPE
 
 echo "[text-input $HOST] cleaning up any stale run"
-ssh "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true; sleep 2; rm -f $LOG"
+$SSH "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true; sleep 2; rm -f $LOG"
 
 echo "[text-input $HOST] forcing the introduce dialog (name -> Player)"
-ssh "$HOST" "cp $CFG $CFG.testbak && sed -e 's/^name \".*\"/name \"Player\"/' $CFG.testbak > $CFG"
+$SSH "$HOST" "cp $CFG $CFG.testbak && sed -e 's/^name \".*\"/name \"Player\"/' $CFG.testbak > $CFG"
 
 echo "[text-input $HOST] launching via LaunchServices"
-ssh "$HOST" "open $DEST/Half-Life.app"
+$SSH "$HOST" "open $DEST/Half-Life.app"
 
 # Wait for the menu, not a fixed sleep. Match the filename alone: the engine
 # colours it, so the log holds "execing ESC[1;32mmainui.cfg ESC[0m" and a grep
 # for the literal "execing mainui.cfg" can never match.
 i=0
 while [ "$i" -lt 40 ]; do
-	if ssh "$HOST" "grep -q 'mainui\.cfg' $LOG 2>/dev/null"; then break; fi
+	if $SSH "$HOST" "grep -q 'mainui\.cfg' $LOG 2>/dev/null"; then break; fi
 	sleep 1; i=$((i+1))
 done
 if [ "$i" -ge 40 ]; then
@@ -140,13 +141,13 @@ for _ in 1 2 3 4; do osa 'key code 51'; done
 sleep 2
 ALIVE3=$(alive)
 
-CRASH=$(ssh "$HOST" "grep -c '^Crash:' $LOG 2>/dev/null || true")
+CRASH=$($SSH "$HOST" "grep -c '^Crash:' $LOG 2>/dev/null || true")
 CRASH=${CRASH:-0}
 
 if [ "$ALIVE2" -lt 1 ] || [ "$ALIVE3" -lt 1 ] || [ "$CRASH" -gt 0 ]; then
 	echo "[text-input $HOST] FAIL - issue #18 reproduced (crash records: $CRASH)"
 	echo "  alive after pass 2: $ALIVE2, after pass 3: $ALIVE3"
-	ssh "$HOST" "grep -A6 '^Crash:' $LOG 2>/dev/null" | sed 's/^/  /' || true
+	$SSH "$HOST" "grep -A6 '^Crash:' $LOG 2>/dev/null" | sed 's/^/  /' || true
 	echo "  Symbolize the libmenu frames against the DEPLOYED dylib and the slice"
 	echo "  that machine loaded, per ADR 0018. CMenuField::Char is the insert"
 	echo "  memmove, CMenuField::KeyDown is the backspace one."

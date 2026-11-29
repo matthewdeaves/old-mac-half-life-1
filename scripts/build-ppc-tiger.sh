@@ -1,52 +1,14 @@
 #!/bin/bash
-# Phase 3a - PowerPC Half-Life (Xash3D FWGS) for Mac OS X 10.4 Tiger (G4).
-# RUN THIS ON AN INTEL LION MINI - either a Lion mini or a second Lion mini (identical
-# Macmini2,1 / 10.7.5 / same toolchain). CROSS-compiles the PPC slice on Intel.
-# It runs LOCALLY on that box and does no ssh of its own, so pick-build-host.sh
-# does not apply here - run `scripts/pick-build-host.sh --status` to see which
-# mini is free, then log in there and run this.
-# Targets every AltiVec PowerPC Mac: the Quicksilver (PowerMac3,5 / 7450, 10.4.11),
-# the Mac mini G4 (PowerMac10,1 / 7450, 10.4.11) and, since v1.4.0, the iMac G5
-# (970, 10.5.8). A ppc7400 subtype slice is fine on all three; the G3/Panther build
-# is a separate, generic-ppc script.
+# build-ppc-tiger.sh - PowerPC slice for AltiVec Macs (Power Mac G4, Mac mini G4,
+# iMac G5): ppc7400 subtype, 10.3.9 SDK, min-OS 10.3, output build-tiger/.
+# Run on an Intel Lion mini (cross-compiles the PPC slice; no ssh of its own, so
+# pick-build-host.sh does not apply: `scripts/pick-build-host.sh --status`, log in, run this).
 #
-# DELTA vs the retired 10.5 Leopard build - everything else is identical:
-#   SDK       10.5           -> 10.4u        (frameworks/headers a Tiger box actually has)
-#   min-OS    10.5           -> 10.4         (so dyld doesn't gate it off Tiger)
-#   compiler  gcc/g++-4.2    -> CC gcc-4.2 / CXX g++-4.0  (split toolchain, the Tiger crux):
-#     * C++  MUST be g++-4.0: the 10.4u SDK ships the 4.0 libstdc++, and g++-4.2 -isysroot 10.4u
-#            can't find its C++ headers; the retired driver flagged exactly this.
-#     * C    MUST stay gcc-4.2: the engine's bundled 3rdparty/libbacktrace (always linked) uses
-#            __builtin_bswap32/64, which only became compiler builtins in gcc-4.3. Apple's gcc-4.2
-#            backported them; gcc-4.0 has NOT, so a 4.0 C build fails to link libxash with
-#            "Undefined symbols: ___builtin_bswap32". gcc-4.2 compiles C fine against the 10.4u SDK.
-#     Mixing is safe: C and C++ share the ppc-darwin C ABI; only C++ pulls libstdc++.
-#     C99/C++98 shims carry over unchanged.
-#   SDL       min-10.5       -> min-10.4     (our panther-sdl2 branch, SDL 2.0.3, targets 10.3/10.4).
-#     NOTE: leopard-sdl2 (2.0.6) is IMPOSSIBLE here - this ppc7400 slice runs on BOTH the G4
-#     (10.4) and the G5 (10.5), and 2.0.6 links 10.5-only AudioQueue. The link
-#     failure is measured; the mechanism is NOT what this comment used to say.
-#     AudioQueue arrives in 2.0.5 (upstream 0265d3af9b) and AudioQueue.h is absent
-#     from MacOSX10.4u.sdk. TIS and objc fast-enumeration are already in 2.0.3,
-#     which we ship: panther-sdl2 gates them on MAC_OS_X_VERSION_10_5 and
-#     leopard-sdl2 does not. See docs/adr/0004.
-#     that don't exist on 10.4 (proven: the engine link fails "Undefined symbols" on the 10.4u
-#     SDK). panther-sdl2's older AudioUnit/KeyboardLayout paths are the only SDL that runs on
-#     10.4. Since v1.4.0 the G5 loads THIS slice too: the ppc970/leopard-sdl2 slice was
-#     dropped (6% slower on the G5, and it locked a G5 out of 10.3/10.4). See
-#     docs/adr/0001-slices-are-chosen-by-cpu-capability.md.
-#   waf out   build/         -> build-tiger/ (keep the known-good Leopard artifacts intact)
-#   prefixes  *-ppc          -> *-ppc-tiger  (parallel staging; nothing clobbers Leopard)
-#
-# WHERE THE SOURCE COMES FROM
-# Every fix this port makes is a commit on the `oldmac` branch of our own fork of
-# the relevant upstream: the engine (with the menu, miniutl and libbacktrace as its
-# submodules), the game dylibs, and SDL. scripts/build-pins.sh names the exact
-# commit for each, scripts/fetch-sources.sh checks them out, and this script
-# compiles what it finds. Nothing rewrites a source file on the way past. The
-# toolchain shims that are NOT source fixes (the compat-include headers and the
-# C++11 force-include below) stay here, because they belong to this SDK, not to
-# the engine.
+# Source: every fix is a commit on the `oldmac` branch of our forks, pinned in
+# scripts/build-pins.sh and checked out by scripts/fetch-sources.sh. This script
+# compiles what it finds and rewrites no source. Shims that belong to the SDK
+# (compat-include headers, the C++11 force-include) stay here.
+# Why: docs/adr/0001, 0004; history: git log of this file.
 set -euo pipefail
 
 # --- toolchain / SDK ---------------------------------------------------------
@@ -391,4 +353,4 @@ fi
 
 echo "==> done. Tiger ppc build at $APP"
 echo "    Arch check: file '$APP'/xash3d   (expect Mach-O ... ppc)"
-echo "    Targets: Quicksilver + Mac mini G4 (both 10.4.11)."
+echo "    Targets: Power Mac G4 + Mac mini G4 (both 10.4.11)."

@@ -235,8 +235,8 @@ if [ -f "$ARM64_SLICE" ]; then
 		echo "   this build's source hashes to $WANT_STAMP" >&2
 		echo "   the arm64 slice says            ${GOT_STAMP:-nothing (no BUILD-STAMP)}" >&2
 		echo "   On the Apple Silicon box: scripts/build-installer-arm64.sh" >&2
-		# NOT $(hostname -s): this box calls itself intelmacmini, but it is
-		# reached as mini-intel or lion-build1. Naming its own hostname sends the
+		# NOT $(hostname -s): this box calls itself something else, but it is
+		# reached by an ssh alias. Naming its own hostname sends the
 		# operator to an alias that does not resolve. ssh_config is the authority.
 		echo "   then                      scripts/push-mod-arm64.sh HOST   (its ssh alias)" >&2
 		echo "   Refusing rather than fusing: a stale slice here is invisible in the" >&2
@@ -348,8 +348,8 @@ fi
 # This is not hypothetical twice over. Xen Warrior shipped in v1.4.0 missing
 # three of its four tables. And the build trees on the two Intel minis are hand
 # managed rather than cloned (issue #39), so one can be a branch behind the other
-# and nothing downstream notices: this check was added after a build on
-# mini-intel2 silently produced 24 builds where mini-intel produced 25, because
+# and nothing downstream notices: this check was added after a build on one Lion mini
+# silently produced 24 builds where its twin produced 25, because
 # only one of them had ever built sohl1.2.
 missing=""
 while read -r gamedir branch rest; do

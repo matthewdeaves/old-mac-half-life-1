@@ -17,7 +17,7 @@
 #   lipo fuses an architecture from 2020 quite happily. It only fails to NAME it,
 #   printing `cputype (16777228)`. otool and install_name_tool do parse load
 #   commands and choke on the whole file, which is why nothing here uses them.
-#   Measured on mini-intel2, 2026-08-08.
+#   Measured on a Lion mini, 2026-08-08.
 #
 # IT REFUSES A SLICE BUILT FROM OTHER SOURCE. dist/mods-arm64/<b>/arm64.info and
 # dist/mods/<b>/mod.info each record the hlsdk commit their dylibs were built

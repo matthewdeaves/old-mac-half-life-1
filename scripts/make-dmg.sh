@@ -12,14 +12,13 @@
 # ships them to a Tiger box that runs the actual hdiutil packaging.
 #
 #   SRC_HOST   build host holding the assembled universal bundle. Default: the
-#              first of $BUILD_HOSTS (mini-intel mini-intel2) that actually has
-#              SRC_APP on it - either Intel mini may have produced the build.
+#              first of $BUILD_HOSTS (default: fleet-hosts.sh --role build) that
+#              actually has SRC_APP on it - any build host may have produced it.
 #   SRC_APP    path on SRC_HOST to the built Half-Life.app
 #              (default: ~/oldmac/dist/universal-app/Half-Life.app)
 #   (No SRC_VALVE any more: our recompiled game code now lives INSIDE
 #   Half-Life.app, at Contents/Resources/Half-Life. See "WHAT SHIPS" below.)
-#   DMG_HOST   Mac that runs hdiutil. DEFAULT: first REACHABLE Tiger box
-#              (mini-g4, then quicksilver).
+#   DMG_HOST   Mac that runs hdiutil: a Tiger G4 (required; a person picks it).
 #
 # WHY A TIGER HOST, NOT THE G3 AND NOT LION (empirically settled on this fleet):
 #   * Lion's hdiutil writes a UDIF container that Panther's 2003-vintage
@@ -56,20 +55,21 @@ cd "$REPO_ROOT"
 # the Desktop instead, so the two halves of the release never agreed on one path.
 SRC_APP="${SRC_APP:-~/oldmac/dist/universal-app/Half-Life.app}"
 
-# There are two interchangeable Intel build minis, so the universal bundle may
-# have been assembled on EITHER. Pick the one that actually HOLDS the artifact -
+# Several build hosts are interchangeable, so the universal bundle may have been
+# assembled on any of them. Pick the one that actually HOLDS the artifact -
 # not merely the first one that is free, which is what pick-build-host.sh answers
 # (that question is "where can I build?", this one is "where did the build land?").
 # First reachable host carrying SRC_APP wins; explicit SRC_HOST always overrides.
 if [ -z "${SRC_HOST:-}" ]; then
-  for cand in ${BUILD_HOSTS:-mini-intel mini-intel2}; do
+  : "${BUILD_HOSTS:=$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --role build | tr '\n' ' ')}"
+  for cand in $BUILD_HOSTS; do
     if ssh -o ConnectTimeout=6 -o BatchMode=yes "$cand" "test -e $SRC_APP" 2>/dev/null; then
       SRC_HOST="$cand"; break
     fi
   done
   if [ -z "${SRC_HOST:-}" ]; then
     echo "make-dmg: no Intel build host holds $SRC_APP" >&2
-    echo "  checked: ${BUILD_HOSTS:-mini-intel mini-intel2}" >&2
+    echo "  checked: $BUILD_HOSTS" >&2
     echo "  build it first, or set SRC_HOST=<alias> / SRC_APP=<path> explicitly." >&2
     echo "  (a host synced before v1.4.4 may still hold it at ~/oldmac/dist-universal-app)" >&2
     exit 1
@@ -77,14 +77,8 @@ if [ -z "${SRC_HOST:-}" ]; then
   echo "[make-dmg] source host with built bundle: $SRC_HOST"
 fi
 
-# Auto-pick the first reachable Tiger host unless DMG_HOST is set explicitly.
-if [ -z "${DMG_HOST:-}" ]; then
-  for cand in mini-g4 quicksilver; do
-    if ssh -o ConnectTimeout=6 -o BatchMode=yes "$cand" true 2>/dev/null; then DMG_HOST="$cand"; break; fi
-  done
-  DMG_HOST="${DMG_HOST:-mini-g4}"
-  echo "[make-dmg] DMG_HOST not set - using reachable Tiger host: $DMG_HOST"
-fi
+# Packaging host: a Tiger G4, chosen by a person (never the G3, see above).
+: "${DMG_HOST:?make-dmg: set DMG_HOST=<alias of a Tiger G4> (scripts/shared.sh fleet-hosts.sh --os <alias> tells the OS an alias boots)}"
 
 # ---- claim the machines this drives ----------------------------------------
 #
@@ -214,7 +208,7 @@ BIN="$IMG/Half-Life.app/Contents/MacOS/xash3d.bin"
 # hdiutil on. That is why releases have been cutting cleanly.
 #
 # It is still worth not depending on: `lipo -archs` DOES NOT EXIST ON TIGER
-# (measured on mini-g4, 10.4.11: "lipo: unknown flag: -archs"), so the moment
+# (measured on a Tiger G4, 10.4.11: "lipo: unknown flag: -archs"), so the moment
 # anyone runs this on the packaging host to debug something, ARCHS comes back
 # empty and the next line reports a missing ppc7400 slice on a perfectly good
 # binary. `lipo -info` is present everywhere.
