@@ -10,7 +10,7 @@ Half-Life 1 on Xash3D FWGS as one universal fat `Half-Life.app` for PowerPC, Int
 - Package release DMGs on a Tiger G4, with UDZO and binary hash checks (see docs/RELEASE.md).
 - Correct a release claim in both notes and publish-script title (see docs/INCIDENTS.md, 2026-08-28).
 - A person at the console is invisible to probes; the claim label must record that use (see docs/INCIDENTS.md, 2026-08-28).
-- Filing puts nothing in a column: run `board-add.sh` right after (see docs/INCIDENTS.md, 2026-08-22).
+- Issues: do not file or track GitHub issues or tickets. Fix obvious work in a commit or PR; record a fixed bug in BUGFIXES.md and a failed experiment in docs/INCIDENTS.md; anything that needs Matt (a decision, a device check, a real-hardware test) goes in the session's final report.
 - Before a release run `python3 tests/test-repo.py` and `tests/test-artifact.sh` (see docs/TESTS.md).
 - Repo is public: no addresses, keys, tokens or `.env` content from retro-server-infra.
 - Paste numbers from command output, never retype. No em dashes. No Claude co-author. Never rate or praise work.
@@ -23,7 +23,6 @@ Half-Life 1 on Xash3D FWGS as one universal fat `Half-Life.app` for PowerPC, Int
 - Bench → `docs/BENCHMARKING.md`
 - Tests → `docs/TESTS.md`
 - Release → `docs/RELEASE.md`
-- Tickets → `docs/TICKETS.md`
 - History → `BUGFIXES.md`, `docs/INCIDENTS.md`, `docs/archive/`
 - Hardware → `.claude/rules/legacy-mac-hardware.md`, `docs/FLEET-HARDWARE.md`
 - Slices/config → `.claude/rules/core-facts.md`, `docs/CORE-FACTS.md`
