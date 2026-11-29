@@ -76,6 +76,8 @@ bench_launch() {
 		trap - INT TERM
 		if [ "$host" = workstation ]; then out="$(cat /tmp/launch-game-xash3d.log 2>&1)"
 		else out="$(ssh -o BatchMode=yes -o ConnectTimeout=30 "$host" 'cat /tmp/launch-game-xash3d.log' 2>&1)"; fi
+		# The log is read; remove launch-game's host copy so no run leaves /tmp cruft.
+		"$self_dir/shared.sh" launch-game.sh --cleanup "$host" xash3d >/dev/null 2>&1 || true
 		rc=0
 	fi
 	printf '%s\n' "$out" > "$workdir/log.txt"
