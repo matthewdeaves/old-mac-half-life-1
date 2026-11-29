@@ -6,7 +6,7 @@ These are recorded measurements; use their named artifact and hardware when comp
 
 ## fps above the refresh rate on macOS 10.14+ (#44)
 
-On `imac-2019` (15.7.9, AMD Radeon Pro 580X) `gl_vsync 1` measured 62-120 fps
+On the 2019 iMac (15.7.9, AMD Radeon Pro 580X) `gl_vsync 1` measured 62-120 fps
 against a display measured at 59.9929 Hz
 (`CVDisplayLinkGetNominalOutputVideoRefreshPeriod`), not a stable ~60 fps cap.
 `CGLGetParameter(kCGLCPSwapInterval)` read back 1 on the live process: the
@@ -24,7 +24,7 @@ itself evidence of tearing or a missed cap.** The WindowServer still
 presents at the display's real rate underneath a legacy GL context; fps past
 that point is render throughput, not frames actually shown. Judge vsync
 correctness on these OSes by what is on screen (or a player report), not by
-an fps counter. `imac-2019` play was reported smooth by the user at the time
+an fps counter. 2019 iMac play was reported smooth by the user at the time
 of this measurement.
 
 ## MSAA per GPU, measured on-cap (#41)
@@ -35,9 +35,9 @@ effective values read back from the engine log:
 
 | machine | MSAA | vsync 0 | vsync 1 |
 | --- | --- | --- | --- |
-| mini-g4 Radeon 9200, 1024x768 | 0 | 112.7 | 59.9 |
+| Mac mini G4 Radeon 9200, 1024x768 | 0 | 112.7 | 59.9 |
 | | 2 | 62.4 | 42.18 |
-| g5-tiger Radeon 9650, 1680x1050 | 0 | 118.6 | 60.008 |
+| G5 on Tiger Radeon 9650, 1680x1050 | 0 | 118.6 | 60.008 |
 | | 2 | 71.1 | 60.008 |
 
 2x is free on the G5 and costs the mini G4 a locked 60, so the launcher forces
@@ -56,9 +56,9 @@ Onboarding recorded **7.0 fps** on `c0a0` on the Leopard partition. It did not
 reproduce on re-measurement across all three partitions, the mechanism is not
 known, and there is no longer a fault to explain: every partition of the dual 2.7
 is the fastest PowerPC box in the fleet. The slow rows stay in
-`benchmarks/results.csv` under `g5-leopard-onboard`; the 2026-07-28 rows carry
-`g5-osdiff-*`, `g5-ressweep-*` and `g5-leopard-gl-*`, and the two `ref_soft` rows
-`g5-leopard-SOFT-not-comparable-to-gl`, because a soft number must never be read
+`benchmarks/results.csv` under `ppc970-10.5-onboard`; the 2026-07-28 rows carry
+`g5-osdiff-*`, `g5-ressweep-*` and `ppc970-10.5-gl-*`, and the two `ref_soft` rows
+`ppc970-10.5-SOFT-not-comparable-to-gl`, because a soft number must never be read
 against a gl one.
 
 All rows below are `gl`, map `c0a0`, `gl_vsync 0`, one warmup discarded, median
@@ -86,7 +86,7 @@ do not carry it forward.
 **The driver substitutes modes, per machine, and it bites fleet comparisons.**
 The substitution shows only in `MODE:`: here 320x240 landed on **640x480** and
 1280x1024 on **1680x1050**, and under `-r gl -W 800 -H 600 -s fullscreen`
-`imac-g5` reports `MODE: 1440x900`, its native panel size, and measures 61.7 fps,
+The iMac G5 reports `MODE: 1440x900`, its native panel size, and measures 61.7 fps,
 where the dual G5 reports `MODE: 800x600`. `bench.sh` records the request, so
 read `MODE:` when the pixel count matters; historical fullscreen rows differ in
 pixel count. The `windowed` iMac G5 rows of 2026-07-24 (86.8 and 95.8 fps) really

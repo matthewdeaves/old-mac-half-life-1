@@ -276,7 +276,7 @@ fi
 # ---- README.txt does not contradict the binary -----------------------------
 # The v1.4.x README shipped saying Intel needs 10.7, 32-bit Intel is not
 # covered, and there is no native Apple Silicon slice, after all three had
-# stopped being true. The heredoc in make-dmg.sh is hand-maintained prose, so
+# stopped being true. The heredoc in make-dmg-docs.sh is hand-maintained prose, so
 # the retracted claims are pinned here the way test-repo.py pins them for the
 # apps' shipped strings.
 if [ -f "$MNT/README.txt" ]; then

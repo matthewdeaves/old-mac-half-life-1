@@ -28,9 +28,9 @@ The fleet referred to throughout (aliases and full table: `docs/BENCHMARKING.md`
 
 | name | machine | CPU | GPU | OS |
 |---|---|---|---|---|
-| yosemite | Power Mac G3 | 750 | ATI Rage 128, GL 1.1, 2 TMUs | 10.3.9 / 10.4.11 |
-| mini-g4 | Mac mini G4 | 7447 | Radeon 9200 | 10.4.11 |
-| quicksilver | Power Mac G4 | 7450 | | 10.4.11 |
+| G3 | Power Mac G3 | 750 | ATI Rage 128, GL 1.1, 2 TMUs | 10.3.9 / 10.4.11 |
+| Mac mini G4 | Mac mini G4 | 7447 | Radeon 9200 | 10.4.11 |
+| Quicksilver G4 | Power Mac G4 | 7450 | | 10.4.11 |
 | g5 | dual Power Mac G5 | 970 | Radeon 9650 | 10.3.9 / 10.4.11 / 10.5.8 |
 
 ---
@@ -83,7 +83,7 @@ multi-threaded.
 
 **Change.** `fork()` first and `exec` in the child, which is single-threaded.
 
-**Verified.** Demonstrated with a purpose-built test binary on quicksilver, a G4
+**Verified.** Demonstrated with a purpose-built test binary on the Quicksilver G4, a G4
 on 10.4.11, before the fix was written. This is the whole reason mods work at
 all on this port.
 

@@ -2,7 +2,7 @@
 
 A deterministic, demo-free FPS harness for the fleet (PPC G3/G4/G5 plus Intel). `timerefresh` renders N frames flat-out from a fixed
 map and spawn, driven by `scripts/bench.sh` (one machine) and `scripts/fleet-bench.sh` (many, appending to `benchmarks/results.csv`).
-This file also holds the vsync and MSAA measurements, the machine alias table and row-label registry (`tests/test-repo.py` reads
+This file also holds the vsync and MSAA measurements, the machine-class registry (`tests/test-repo.py` reads
 both), and the G5 "7 fps" investigation. Worked example: `docs/GL-OPTIMIZATION-CASE-STUDY.md`. Machine onboarding:
 `docs/FLEET-ONBOARDING.md`.
 
@@ -83,9 +83,9 @@ both legs, `gl_vsync` the only difference:
 
 | machine | vsync 0 | vsync 1 | regime |
 | --- | --- | --- | --- |
-| g5-desktop 1024x768 | 181.6 | 60.007 | hard 60 Hz cap, 3x headroom |
-| mini-g4 1024x768 | 62.9 | 42.276 | above the refresh, no headroom |
-| yosemite 800x600 | 58.5 | 41.1 | same, on a slower machine |
+| ppc970-2700-10.5 1024x768 | 181.6 | 60.007 | hard 60 Hz cap, 3x headroom |
+| ppc7450-1250-10.4 1024x768 | 62.9 | 42.276 | above the refresh, no headroom |
+| ppc750-450-10.3 800x600 | 58.5 | 41.1 | same, on a slower machine |
 
 There are three regimes and only the first is intuitive.
 
@@ -129,17 +129,17 @@ scripts/fleet-bench.sh [-l label] [-r gl|soft] [-W w] [-H h]
                        [-m map] [-A "launch args"] [host ...]
 ```
 
-Default fleet: `yosemite quicksilver mini-g4 imac-g5 mini-intel`. Name hosts
+Default fleet: every host `scripts/shared.sh fleet-hosts.sh --cap bench` lists. Name hosts
 explicitly to bench whichever partitions are actually booted, since the G3 and
 the G5 answer on one IP per machine and only one OS at a time is up. `-l` tags a
 run so before/after rows diff easily:
 
-`qemu-tiger3d` (POLICY "Machines": iterative target, real hardware is for
+The emulated Tiger VM (`fleet-hosts.sh --role vm`; POLICY "Machines": iterative target, real hardware is for
 final testing before a release) is not in the default fleet: it is one shared
 VM on the workstation, claimed through the same `pick-bench-host.sh` lock as
 every other machine, and every other port benches on it too. Start it first
 with `scripts/shared.sh qemu-vm.sh up`, deploy with `scripts/deploy-dmg.sh
-qemu-tiger3d`, then `scripts/fleet-bench.sh -t 300 ... qemu-tiger3d` (the
+<vm-alias>`, then `scripts/fleet-bench.sh -t 300 ... <vm-alias>` (the
 300 s timeout the Quake ports use for it; TCG emulation is slow). Check the
 first run's picture before quoting fps, with `scripts/vm-frame-check.sh`
 (host-side `qemu-vm.sh screendump`, build-host#123; `docs/VM-TIGER.md`), not `hw-shot.sh`: this
@@ -149,8 +149,8 @@ produced. A rendering fault seen only in the VM goes to the manager for
 qemumac, not into the engine.
 
 ```
-scripts/fleet-bench.sh -l baseline      -r gl -W 800 -H 600 yosemite
-scripts/fleet-bench.sh -l fix-invalidenum -r gl -W 800 -H 600 yosemite
+scripts/fleet-bench.sh -l baseline      -r gl -W 800 -H 600 <alias>
+scripts/fleet-bench.sh -l fix-invalidenum -r gl -W 800 -H 600 <alias>
 ```
 
 ## old-mac-build-host first: the proven jobs
@@ -161,146 +161,89 @@ not by running the scripts by hand (user's cutover instruction,
 `~/repos/old-mac-half-life-1` on the build host, re-synced to `origin/main` before every
 build, under the same bench lock; the CI is only the trigger and the queue.
 Proven equivalent to direct runs on 2026-08-23, build-host#15: smoke four
-times over, bench on imac-g5 47.8 fps direct vs 45.2 via CI, ordinary
+times over, bench on a 10.5 iMac G5 47.8 fps direct vs 45.2 via CI, ordinary
 variance.
 
-Jobs include: `smoke-halflife-<m>` for g3, g5, imac-g5,
-mini-g4, mini-intel, mini-sl, quad, quicksilver, sawtooth, and
-`bench-halflife-imac-g5`. The bench job runs `fleet-bench.sh -n 1 imac-g5`
+Jobs include `smoke-halflife-<node>` for every smoke-capable node and one
+bench job for the iMac G5 (`jenkins/README.md` in the build host lists them).
+The bench job runs `fleet-bench.sh -n 1 <alias>`
 with `BENCH_CSV` redirected to an output file on the build host, so this repo's tracked `benchmarks/results.csv` is never touched by a
 job. A CI bench row is a candidate, not a result: fetch it, sanity-check
 the run the same as a direct one (spread, cold start, vsync state), then
 append and commit by hand with the reason.
 
 Run `smoke-dmg.sh` or `fleet-bench.sh` directly only when the CI on `old-mac-build-host` is down, or
-when no job covers the shape: bench exists for imac-g5 at `-n 1` only, so
+when no job covers the shape: bench exists for the iMac G5 at `-n 1` only, so
 multi-leg interleaved A/B series and every other machine's bench are still
 direct runs until jobs grow to cover them.
 
-## Machines (SSH aliases)
+## Machines (machine classes)
 
-| alias            | machine                    | GPU                  | OS      | hw GL |
-|------------------|----------------------------|----------------------|---------|-------|
-| `yosemite`       | Power Mac G3 (ppc750)      | ATI Rage 128 (GL1.1) | 10.3.9  | yes   |
-| `yosemite-tiger` | Power Mac G3, partition 2  | ATI Rage 128         | 10.4.11 | yes   |
-| `quicksilver`    | Power Mac G4 Quicksilver   | -                    | 10.4    | yes   |
-| `mini-g4`        | Mac mini G4 (ppc7450)      | ATI Radeon 9200 (RV280) | 10.4.11 | yes |
-| `imac-g5`        | iMac G5                    | ATI Radeon 9600      | 10.5    | yes   |
-| `g5-panther`     | Power Mac G5 dual 2.7 GHz, partition 1 | ATI Radeon 9650 | 10.3.9 | yes |
-| `g5-tiger`       | Power Mac G5 dual 2.7 GHz, partition 2 | ATI Radeon 9650 | 10.4.11 | yes |
-| `g5-desktop`     | Power Mac G5 dual 2.7 GHz, partition 3 | ATI Radeon 9650 (RV351) | 10.5.8 | yes |
-| `mini-intel`     | Mac mini, Core 2 T7600 2.33 GHz, 4 GB | Intel GMA 950 | 10.7.5 | yes |
-| `mini-intel2`    | Mac mini, Core 2 T5600 1.83 GHz, 2 GB | Intel GMA 950 | 10.7.5 | yes |
-| `mini-sl`        | Mac mini (Macmini3,1)      | NVIDIA GeForce 9400  | 10.6.8  | **no**|
-| `imac-2019`      | iMac 5K 2019, i5-9600K     | AMD Radeon Pro 580X  | 15.7.9  | yes   |
-| `g5-leopard`     | the same partition as `g5-desktop`, under its other name | ATI Radeon 9650 | 10.5.8 | yes |
-| `quad-leopard`   | Power Mac G5 quad, partition 1 | -                | 10.5    | -     |
-| `quad-tiger`     | Power Mac G5 quad, partition 2 | -                | 10.4    | -     |
-| `sawtooth`       | Power Mac G4 Sawtooth      | -                    | -       | -     |
-| `qemu-tiger3d`   | QemuMac VM (emulated G4, ppc7400) on the workstation | emulated ATI Radeon 9700 (R300) | 10.4.6 | yes |
+`bench.sh` labels every row with the machine class it measures itself:
+`<cpu>-<MHz>-<OS major.minor>` (`machine` on PowerPC, `uname -m` elsewhere;
+`hw.cpufrequency` to 10 MHz; `sw_vers`). The class is not an ssh alias, so a
+public row names no host, and one multi-boot machine booted into two OSes gives
+two classes. The clock is in the label because two machines of one model can
+still differ (the two Intel minis below).
 
-A `-` means the field is not recorded here, not that the machine lacks it. The
-quad G5 and the Sawtooth have **no rows in `results.csv`**; they are listed
-because they are live ssh aliases, so a bench on one would otherwise be rejected
-by the label check below.
-
-`g5-desktop` and `g5-leopard` are one machine, one partition, two names: they
-share a single `Host` stanza in `~/.ssh/config` with `HostKeyAlias g5-desktop`.
-Aggregating the two as separate machines double-counts one partition, which is
-why 39 rows read as two things.
-
-**Each machine also answers to a second alias**, so both spellings can appear in
-the `host` column and both are valid:
-
-| primary | synonym | | primary | synonym |
+| class | machine | GPU | OS | hw GL |
 |---|---|---|---|---|
-| `yosemite` | `g3-panther` | | `imac-g5` | `g5-imac` |
-| `yosemite-tiger` | `g3-tiger` | | `quad-leopard` | `g5quad-leopard` |
-| `quicksilver` | `g4-quicksilver` | | `quad-tiger` | `g5quad-tiger` |
-| `mini-g4` | `g4-mini` | | `sawtooth` | `g4-sawtooth` |
-| `mini-intel` | `lion-build1` | | `mini-intel2` | `lion-build2` |
-| `mini-sl` | `snow-build1` | | | |
+| `ppc750-450-10.3` | Power Mac G3 | ATI Rage 128 (GL1.1) | 10.3.9 | yes |
+| `ppc750-450-10.4` | Power Mac G3, other partition | ATI Rage 128 | 10.4.11 | yes |
+| `ppc750-450-10.x` | Power Mac G3, partition not recorded | ATI Rage 128 | unknown | yes |
+| `ppc7450-730-10.4` | Power Mac G4 (733 MHz) | ATI Radeon 9000 | 10.4.11 | yes |
+| `ppc7450-1250-10.4` | Mac mini G4 | ATI Radeon 9200 (RV280) | 10.4.11 | yes |
+| `ppc970-2000-10.5` | iMac G5 | ATI Radeon 9600 | 10.5.8 | yes |
+| `ppc970-2700-10.3` | Power Mac G5 dual 2.7 GHz, Panther partition | ATI Radeon 9650 | 10.3.9 | yes |
+| `ppc970-2700-10.4` | Power Mac G5 dual 2.7 GHz, Tiger partition | ATI Radeon 9650 | 10.4.11 | yes |
+| `ppc970-2700-10.5` | Power Mac G5 dual 2.7 GHz, Leopard partition | ATI Radeon 9650 (RV351) | 10.5.8 | yes |
+| `i386-2330-10.7` | Mac mini, Core 2 T7600 2.33 GHz, 4 GB | Intel GMA 950 | 10.7.5 | yes |
+| `i386-1830-10.7` | Mac mini, Core 2 T5600 1.83 GHz, 2 GB | Intel GMA 950 | 10.7.5 | yes |
+| `i386-2260-10.6` | Mac mini (Macmini3,1) | NVIDIA GeForce 9400 | 10.6.8 | **no** |
+| `x86_64-3700-15.7` | iMac 5K 2019, i5-9600K | AMD Radeon Pro 580X | 15.7.9 | yes |
 
-PowerPC aliases are bench and test targets only. Four of the five slices
+A machine with no row here has no row in `results.csv`; the quad G5, the G4
+Sawtooth and the emulated Tiger VM have none yet, so their first bench adds a
+class here (the repo test fails until it does). Which alias is which class is in
+the private fleet table, not in this repo.
+
+Mapping from rows written before 2026-11-29 (they were labelled by ssh alias or
+hostname) was done from the machine table above; the G3 rows whose partition no
+tag recorded are `ppc750-450-10.x` and compare against neither OS.
+
+PowerPC machines are bench and test targets only. Four of the five slices
 cross-compile on the Intel Lion minis; `arm64` is built on the orchestration box.
 `docs/adr/0005`
 
-**`mini-sl` now produces a valid GL benchmark.** Until issue #50, it had no
-display attached and its NVIDIA 9400 would not hand out an accelerated context
-without one, so `GL_RENDERER` came back `Apple Software Renderer` and the number
-was 5 to 10 times too low (`bench.sh` failed the run rather than printing it,
-`-S` was needed if software GL was the point). Measured 2026-09-27: `mini-sl`
-now reports a real attached display (`system_profiler`: DP monitor, 1920x1080,
-Online: Yes) and `bench-evidence.sh` returns the hardware renderer,
-`NVIDIA GeForce 9400 OpenGL Engine`, at a plausible fps for the class. This is
-not a headless rule generally: measured 2026-08-08 over the same ssh path,
-`mini-intel2` is equally headless and its GMA 950 gives hardware GL, while
-`mini-g4` has a monitor and is fine; `mini-sl` specifically needed a display
-(a dummy EDID plug or better) and now has one.
+**The Snow Leopard mini produces a valid GL benchmark only with a display
+attached.** Until issue #50 it had none and its NVIDIA 9400 would not hand out
+an accelerated context, so `GL_RENDERER` came back `Apple Software Renderer` and
+the number was 5 to 10 times too low (`bench.sh` fails the run rather than
+printing it; `-S` is for deliberately measuring software GL). Measured
+2026-09-27: it reports an attached display and `bench-evidence.sh` returns
+`NVIDIA GeForce 9400 OpenGL Engine` at a plausible fps for the class. This is
+not a headless rule generally: measured 2026-08-08, the headless Lion mini's GMA
+950 gives hardware GL.
 
-## Row labels, and the seven historical ones
+**The two Intel minis are not interchangeable and must never be pooled into one
+Intel class.** Measured 2026-08-23 on the machines themselves:
 
-Rows are labelled with the **ssh alias**, never the machine's own hostname,
-because the G3 and the G5 each multi-boot several OSes from one IP and every
-partition answers `hostname` identically. `bench.sh` now **requires** `-N` and
-refuses to run without it; there is no hostname fallback to inherit.
+    i386-2330-10.7   Core 2 T7600 @ 2.33 GHz   4 GB   4 MB L2   Macmini2,1
+    i386-1830-10.7   Core 2 T5600 @ 1.83 GHz   2 GB   2 MB L2   Macmini2,1
 
-Twenty-three of the 164 rows predate that and carry a hostname. They are **left
-as measured**: the label is what was recorded, and a row rewritten years later is
-worse than an odd one. This table is how they aggregate instead.
+`hw.model` is `Macmini2,1` and the OS is 10.7.5 on both, so only the CPU tells
+them apart; the 2.33 GHz one is 27% faster by clock alone, with twice the L2 and
+RAM.
 
-| label | machine | partition | how it is known |
-|---|---|---|---|
-| `macs-Computer`   | the G3     | see below    | the G3's own short name |
-| `yosemite-g3`     | the G3     | unresolved   | name |
-| `g4733`           | `quicksilver` | 10.4      | the Quicksilver is the fleet's only 733 MHz G4 (README) |
-| `quicksilver-g4`  | `quicksilver` | 10.4      | name |
-| `g4-mini-1`       | `mini-g4`  | 10.4         | name |
-| `imacg5siMacG5`   | `imac-g5`  | 10.5         | name |
-| `intelmacmini233` | `mini-intel` | 10.7       | 2.33 GHz, and only `mini-intel` is 2.33 GHz |
+**Aggregate by machine, not by class.** The three `ppc970-2700-*` classes are
+three partitions of one Power Mac G5, and the two G3 classes of one G3:
+distinguishing them is right for an OS comparison and wrong for a hardware one,
+and nothing in the row says which question is being asked.
 
-Two of these do not resolve completely, and the gap is the point of the table:
+`tests/test-repo.py` enforces this section: every host label in `results.csv`
+must appear in the table above. Onboarding runbook: `docs/FLEET-ONBOARDING.md`.
 
-**`macs-Computer` names the machine but not the OS**, which is exactly the
-failure the alias rule exists to prevent. Of its 10 rows the run tag recovers
-three: `g3-panther-verify` is Panther, `v1.5.0-g3-tiger-singlepass` and
-`v1.5.0-g3-tiger-twopass` are Tiger. The other seven are the G3 on an unknown
-partition and cannot be compared against either alias.
-
-**`intelmacmini233` resolves to `mini-intel`, on two independent facts.** The
-hostname encodes 2.33 GHz and `mini-intel` is the only 2.33 GHz machine in the
-fleet. Date order agrees: every `intelmacmini233` row falls on or before
-2026-08-05, and the first `mini-intel2` row is 2026-08-08.
-
-This entry was first written here as unresolvable, on the stated grounds that
-both Intel minis were Macmini2,1 at 2.33 GHz so the clock could not separate
-them. That was wrong, and it came from the shared model identifier rather than
-from either machine. Measured 2026-08-23, over ssh, on the machines themselves:
-
-    mini-intel    Core 2 T7600 @ 2.33 GHz   4 GB   4 MB L2   Macmini2,1
-    mini-intel2   Core 2 T5600 @ 1.83 GHz   2 GB   2 MB L2   Macmini2,1
-
-**They are not interchangeable and must never be pooled into one Intel class.**
-`hw.model` is `Macmini2,1` on both and the OS is 10.7.5 on both, so nothing but
-the CPU tells them apart. `mini-intel` is 27% faster by clock alone, with twice
-the L2 and twice the RAM. Rows carrying the two aliases are already distinct in
-`results.csv`; the hazard is aggregating them, not the labels.
-
-The two styles overlap in time, so a date does not tell you which a row uses:
-hostname labels run 2026-07-24T09:58 to 2026-08-05T00:54, and alias labels start
-2026-07-24T13:28.
-
-**Aggregate by machine, not by label.** `g5-panther`, `g5-tiger` and `g5-desktop`
-are three partitions of one Power Mac G5: distinguishing them is right for an OS
-comparison and wrong for a hardware one, and nothing in the row says which
-question is being asked. The same holds for `yosemite` and `yosemite-tiger`.
-
-`tests/test-repo.py` enforces this section: every label in `results.csv` must
-appear either in the alias table above or in this one. A bench on a machine that
-is in neither fails the repo test until it is added here. Onboarding runbook:
-`docs/FLEET-ONBOARDING.md`.
-
-The dual G5 boots three OSes from one IP, so each partition has its own alias.
+The dual G5 boots three OSes from one IP, so each partition has its own alias in the private fleet table.
 Switching and staging partitions: `docs/FLEET-ONBOARDING.md`.
 
 ## The 7 fps on this machine did not reproduce (2026-07-28)

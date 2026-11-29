@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Build the Linux x86_64 dedicated server here, or on a native Intel host.
 #
-# usage: [HOST=<ssh alias>|workstation] scripts/build-server-x86_64.sh [--version V]
-#   HOST unset or "workstation": build here (emulated linux/amd64 on arm64).
-#   HOST=<ssh alias>: build there (native linux/amd64, needs docker) and fetch
-#   the tarball back. A person names the alias: the fleet table does not say
-#   which host has docker.
+# usage: [HOST=<ssh alias>|local] scripts/build-server-x86_64.sh [--version V]
+#   HOST unset: the first host `fleet-hosts.sh --cap docker` lists (native
+#   linux/amd64), else build here (emulated linux/amd64 on arm64).
+#   HOST=local: build here. HOST=<ssh alias>: build there and fetch the tarball.
 # output: dist/server/half-life-server-<version>-linux-x86_64.tar.gz, the same
 #         as a direct build-server-linux.sh run.
 #
@@ -32,9 +31,12 @@ build_locally() {
 	"$REPO_ROOT/scripts/build-server-linux.sh" --arch x86_64 ${VERSION:+--version "$VERSION"}
 }
 
-HOST="${HOST:-workstation}"
+if [ -z "${HOST:-}" ]; then
+	HOST="$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --cap docker | head -1)" || HOST=""
+	HOST="${HOST:-local}"
+fi
 case "$HOST" in
-	workstation|local)
+	local)
 		build_locally
 		;;
 	*)

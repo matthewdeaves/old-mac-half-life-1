@@ -1,9 +1,10 @@
 e28158150751ab5eb164c4ab8eeadb19  build-all.sh
 fcc91308c32a112cf521e38a7d266346  build-pins.sh
+f6f93bb66a2db1dab8a4ff9bac572e64  pin-check.sh
 fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
-948887cd38dcc141fec3d1414ca74613  build-lion.sh
-0d1c7cba52f53adbceb71d270554350a  build-ppc-tiger.sh
-7b56d84af537e6d91332d54c122f3c06  build-ppc-panther.sh
+680b4cb40c6522c530ec25029feae4fc  build-lion.sh
+38510374c1c7ffe456dbe5c7e450517b  build-ppc-tiger.sh
+735dc1b94c5d48c465107156ef817083  build-ppc-panther.sh
 4cedd572ce7cc1951838df21692afcfb  make-universal.sh
 d13a02c42287e28b54296d83fe84d57e  make-app.sh
 e599e52806f59bd4b1693228661725f6  build-installer.sh

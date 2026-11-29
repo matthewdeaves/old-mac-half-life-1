@@ -5,8 +5,16 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-29 bench rows named machines by ssh alias or hostname
+Cause: the `host` column held the ssh alias (a name in a public repo), and 23 older rows a hostname that merged OSes (#15).
+Fix: `bench.sh` writes the machine class `cpu-MHz-os` itself; all rows relabelled from the class table in `docs/BENCHMARKING.md`; the repo test checks both.
+
+## 2026-08 DMG packaged on the G3 shipped a corrupt PowerPC slice
+Cause: one byte flipped during the G3's hdiutil read, zlib and write (a register-save opcode became an illegal instruction); `hdiutil verify` passed because it checks only the container's own checksum.
+Fix: package on a Tiger G4, and md5 every shipped binary inside the finished image against the source (`make-dmg.sh`).
+
 ## #54 G5 provisioned before the MSAA/ripple seed pins kept both off, with no error
-Cause: `gl_msaa_samples` and `r_ripple` are `FCVAR_GLCONFIG`, so the launcher's "seed if absent" write never reaches an install that already archived the pre-pin value into `opengl.cfg`. Read live on two G5s: `imac-g5` correct, `g5-panther` had both archived at `0`.
+Cause: `gl_msaa_samples` and `r_ripple` are `FCVAR_GLCONFIG`, so the launcher's "seed if absent" write never reaches an install that already archived the pre-pin value into `opengl.cfg`. Read live on two G5s: the iMac G5 correct, the G5 on Panther had both archived at `0`.
 Fix: `gl_msaa_samples` has no player control (mainui's note says so), so it is FORCED every launch, as for the G3 and the Radeon 9200 mini G4. `r_ripple` has one ("Water ripples", `menus/VideoOptions.cpp:211`), so it gets a ONE-TIME catch-up gated on marker `valve/.hl-g5-ripple-catchup` (written at seed on a fresh install, at first catch-up on an existing one).
 Evidence: `make-app.sh`; d963b4c (v1.9.23). 2026-09-28.
 
@@ -26,14 +34,14 @@ Fix: both read slice names from the Mach-O header with `scripts/macho-archs.py`.
 Evidence: control, `test-artifact.sh` on the published v1.9.18 image, 53 passed; a copy of `xash3d.bin` re-stamped to generic ppc trips the guard. 85f2eff, 53071e6. 2026-09-22.
 
 ## retro-server-infra#27 join-test.sh counted "Server info" as a join and killed the game at once
-Cause: every Half-Life row on retro-server-infra#27 was "info only". The client log has no spawn line (a client the user played in on imac-g5 logged nothing after connect).
-Fix: require the client to parse the server's serverdata, then stay alive `HOLD` seconds (default 60) with no drop; print the UTC window, host and binary md5; exit 3 for "confirm the spawn from the server journal". `VOICE=0` (default) keeps a headless 10.14+ host off the microphone prompt that blocked imac-2019 mid-connect.
+Cause: every Half-Life row on retro-server-infra#27 was "info only". The client log has no spawn line (a client the user played in on the iMac G5 logged nothing after connect).
+Fix: require the client to parse the server's serverdata, then stay alive `HOLD` seconds (default 60) with no drop; print the UTC window, host and binary md5; exit 3 for "confirm the spawn from the server journal". `VOICE=0` (default) keeps a headless 10.14+ host off the microphone prompt that blocked the 2019 iMac mid-connect.
 Evidence: a72b5cc, 53071e6. 2026-09-22.
 
 ## #34 Flashlight hard edges at wall folds
 Cause: the earlier spherical candidate mixed texture-space offsets with world-space plane distance, so adjoining faces still disagreed.
 Fix: engine `7d3a331b`: plane-correct inverse texture mapping, conservative world-space marking, one flashlight radius chosen from its hit face.
-Evidence: shared-point regression passes on Apple Silicon and the G4; user confirmed in `v1.9.18-rc3` on Apple Silicon, the G4 mini, the iMac G5 and imac-2019. `docs/adr/0020`, aff0d69, 63bf4ec, 2ca6db2 (v1.9.18). 2026-09-08.
+Evidence: shared-point regression passes on Apple Silicon and the G4; user confirmed in `v1.9.18-rc3` on Apple Silicon, the G4 mini, the iMac G5 and the 2019 iMac. `docs/adr/0020`, aff0d69, 63bf4ec, 2ca6db2 (v1.9.18). 2026-09-08.
 
 ## 2026-09-07 d3c10eeb Flashlight drew a dark rectangle around its beam on PowerPC
 Cause: with `gl_overbright` on, the single-pass world stage draws base x lightmap x2 with no colour, but `R_BlendLightmaps`, which still draws every surface single-pass defers (dynamically lit ones first), kept the classic `GL_DST_COLOR`/`GL_SRC_COLOR` blend with its 128/192 colour, so those surfaces came out at 1.333x (one wall at two thirds the brightness of its neighbours).
@@ -56,13 +64,13 @@ Fix: removed once the install it was copied for has fully succeeded. The script 
 Evidence: logged in 5553ca2. 2026-09-02.
 
 ## 2026-09-02 7084c3d "macOS is blocking Half-Life" dialog with the game already outside Desktop/Documents/Downloads
-Cause: reproduced on imac-2019/Sequoia, folder at `~/Half-Life` reached via a `~/Desktop/Half-Life` symlink. The launcher's `cd ... && pwd` is bash's LOGICAL pwd, so it kept the Desktop-prefixed path and the write probe hit the modern-macOS block for an unsigned app.
+Cause: reproduced on the 2019 iMac/Sequoia, folder at `~/Half-Life` reached via a `~/Desktop/Half-Life` symlink. The launcher's `cd ... && pwd` is bash's LOGICAL pwd, so it kept the Desktop-prefixed path and the write probe hit the modern-macOS block for an unsigned app.
 Fix: `cd -P` / `pwd -P` in `make-app.sh`'s launcher heredoc. Also `Fix Launch Problems.command` in the DMG (every slice): copies the game out of a mounted image, or relocates an install stuck in those folders, to `~/Half-Life` and clears quarantine.
 It does nothing on Panther/Tiger (checks the Darwin major, says so). Leopard and Snow Leopard carry the quarantine flag and its one-click warning without Gatekeeper's hard block, so it clears it there; this file once said "no-op on Panther/Tiger/Leopard", wrong for Leopard.
 Evidence: 7084c3d, 92fe2df, e8fd375 (Panther skip). 2026-09-02.
 
-## #28 Flashlight and dynamic light rendered as a grid of grey squares on imac-2019
-Cause: this fork's single-pass world multitexture (`gl_singlepass`), built for fillrate-bound PowerPC GPUs, misbehaves on at least one modern GPU/driver (imac-2019, AMD Radeon Pro 580X; absent on imac-g5, Radeon 9600) on the path deferring dynamic-lit surfaces to the classic renderer. User isolated it live: `gl_singlepass 0` fixed it, `gl_overbright` made no difference.
+## #28 Flashlight and dynamic light rendered as a grid of grey squares on the 2019 iMac
+Cause: this fork's single-pass world multitexture (`gl_singlepass`), built for fillrate-bound PowerPC GPUs, misbehaves on at least one modern GPU/driver (the 2019 iMac, AMD Radeon Pro 580X; absent on the iMac G5, Radeon 9600) on the path deferring dynamic-lit surfaces to the classic renderer. User isolated it live: `gl_singlepass 0` fixed it, `gl_overbright` made no difference.
 Fix: `gl_singlepass` defaults on for PowerPC only (launcher profile in `make-app.sh`), plus a direct `opengl.cfg` patch because the cvar is `FCVAR_GLCONFIG` and was archived "1" fleet-wide. Root cause in the single-pass code NOT found: a workaround, not a source fix.
 Evidence: 26d92b2. 2026-08-31.
 
@@ -74,7 +82,7 @@ Evidence: 9208385. 2026-08-31.
 ## #18 Typing or backspacing in a menu text box ran a memmove off the heap block
 Cause: `CMenuField` keeps `iCursor`/`iScroll` as byte indices into `szBuffer`; `SetBuffer()`, `Clear()` and `VidInit()` bring them into range but `UpdateEditable()` (run on every `Show()`) did not, and resyncs the cursor BEFORE replacing the buffer with a shorter cvar value (the engine truncates `name` behind the menu), leaving it past the terminator. `len - iCursor + 1` goes negative, becomes a ~4 GB `size_t` and runs to an unmapped page.
 Fix: all three call sites clamp. Also fixed from reading against upstream (all present in upstream mainui): `VidInit()` computed `iScroll` from `iRealWidth` before assigning it, and `m_bOverrideOverstrike` was never initialised.
-Evidence: measured on `g5-panther` (10.3.9), engine build 1bad7f77: SIGBUS at `0xffff9228` (PowerPC commpage bcopy) from `CMenuField::KeyDown+0x1dc` under `CMenuItemsHolder::Key+0x164`, symbolized against the deployed `libmenu.dylib`. `KeyDown` backspace and `Char` insert are the two memmoves, so never about Backspace. 9c7d838 (menu fork), 2a57fae. 2026-08-28.
+Evidence: measured on the G5 on Panther (10.3.9), engine build 1bad7f77: SIGBUS at `0xffff9228` (PowerPC commpage bcopy) from `CMenuField::KeyDown+0x1dc` under `CMenuItemsHolder::Key+0x164`, symbolized against the deployed `libmenu.dylib`. `KeyDown` backspace and `Char` insert are the two memmoves, so never about Backspace. 9c7d838 (menu fork), 2a57fae. 2026-08-28.
 
 ## #18 A typed character also fired other menu items' hotkeys on PowerPC
 Cause: the key-derived text-input path delivered the character, then fell through to key dispatch for the same keydown, matching every OTHER item's hotkey ('g' in a name left Customize for Game Options). Intel never hit it: with SDL text input active it returns before that dispatch.
@@ -82,7 +90,7 @@ Fix: return after delivering a character, matching Intel; non-printable keys (Ba
 Evidence: engine 1bad7f77, pin 4aa45ea. 2026-08-28.
 
 ## #18 SDLash_TextInputDelivers() was gated on Darwin major and beachballed a second G5
-Cause: only 10.3/10.4 skipped SDL text input, on one dated finding that a G5 on 10.5.8 typed fine. Measured hands-on on a SECOND G5 (dual PowerMac, g5-desktop): it did not generalise; the same build gave a system-wide, unrecoverable beachball opening a text box.
+Cause: only 10.3/10.4 skipped SDL text input, on one dated finding that a G5 on 10.5.8 typed fine. Measured hands-on on a SECOND G5 (dual PowerMac, Leopard partition): it did not generalise; the same build gave a system-wide, unrecoverable beachball opening a text box.
 Fix: re-gate on CPU architecture (`__ppc__`/`__ppc64__`), so every PowerPC OS version takes the key-derived path.
 Evidence: engine ff64ebd3, pin d62ecce. 2026-08-28.
 
@@ -92,12 +100,12 @@ Fix: re-entrancy guard plus a 5-second watchdog that force-exits if the dialog h
 Evidence: engine 66d5bd78. 2026-08-28 (first logged; commit date not recoverable, hash not in local fork).
 
 ## #19 smoke-dmg.sh could not catch a Gatekeeper/quarantine rejection and misreported working launches as crashes
-Cause: it ran the launcher binary directly over ssh, bypassing LaunchServices; its `ps ax` liveness poll truncated the COMMAND column over a non-tty ssh pipe, so `xash3d.bin` never appeared and every working launch read as a crash after the full timeout. The quad G5 aliases (`quad-tiger`/`quad-leopard`) were missing from the machine table.
+Cause: it ran the launcher binary directly over ssh, bypassing LaunchServices; its `ps ax` liveness poll truncated the COMMAND column over a non-tty ssh pipe, so `xash3d.bin` never appeared and every working launch read as a crash after the full timeout. The quad G5 aliases (the quad G5 on Tiger/the quad G5 on Leopard) were missing from the machine table.
 Fix: launch via `open` (a LaunchServices refusal is a FAIL); `ps -axww` disables the truncation; aliases added.
 Evidence: d462f2c, e48e6aa, 154a109. 2026-08-28.
 
 ## #19 deploy-dmg.sh installed a bundle without verifying the signature survived
-Cause: no signature check and no `com.apple.quarantine` clear if the image arrived by a route that sets it. Found via a corrupted install on `imac-2019`: `codesign -v` failed there, a fresh `ditto` from the same image on the same machine was clean.
+Cause: no signature check and no `com.apple.quarantine` clear if the image arrived by a route that sets it. Found via a corrupted install on the 2019 iMac: `codesign -v` failed there, a fresh `ditto` from the same image on the same machine was clean.
 Fix: both handled on every install, fatally on a bad signature.
 Evidence: d462f2c. 2026-08-28.
 

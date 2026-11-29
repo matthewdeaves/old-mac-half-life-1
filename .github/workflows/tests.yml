@@ -23,6 +23,12 @@ jobs:
         run: tests/test-lock-check.sh
       - name: host selection
         run: tests/test-host-selection.sh
+      - name: pin check
+        run: tests/test-pin-check.sh
+      - name: vm frame check
+        run: tests/test-vm-frame-check.sh
+      - name: make-dmg docs
+        run: tests/test-make-dmg-docs.sh
       - name: Tests that need a host, an image or a checkout
         # Each prints SKIP and exits 77 when its input is missing; any other
         # non-zero exit fails the job.

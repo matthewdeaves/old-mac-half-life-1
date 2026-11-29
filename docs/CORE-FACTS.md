@@ -35,7 +35,7 @@ ONLY on an install that has never run. A machine that arrives holding another
 machine's copy therefore keeps the wrong renderer settings forever, with nothing
 failing and nothing to grep.
 
-Measured 2026-08-28 provisioning `quad-tiger`: `rsync`ing the whole of
+Measured 2026-08-28 provisioning the quad G5 on Tiger: `rsync`ing the whole of
 `~/hl-assets/valve/` carried a G4's generated configs onto a quad G5, player name
 `G4testteeed` and all. Delete those three after any bulk copy, or copy the retail
 files by name. The retail data itself (`pak0.pak`, `*.wad`, `maps/`, `models/`,

@@ -63,6 +63,7 @@ configs/gameui_english.txt
 scripts/driver-manifest.md5
 scripts/build-all.sh
 scripts/build-pins.sh
+scripts/pin-check.sh
 scripts/fetch-sources.sh
 scripts/build-lion.sh
 scripts/build-ppc-tiger.sh

@@ -19,14 +19,13 @@
 #            [-w warmups] [-m map] [-a /path/to/Half-Life.app] [-t timeout_s]
 #            [-s fullscreen|borderless|windowed] [-x "cvar val; cvar val"] [-S]
 #
-#   -N  REQUIRED. The machine's ssh alias, which labels the row. There is no
-#       hostname fallback: see the note at the identity check below. Any fleet
-#       host works the same way, including `qemu-tiger3d` (QemuMac's emulated
-#       G4 + Radeon 9700, Tiger) - start it first with
-#       `scripts/shared.sh qemu-vm.sh up`, and pass -t 300: TCG emulation is
-#       slow enough that the Quake ports' bench.sh use that timeout for it too.
+#   -N  REQUIRED. The ssh alias the caller reached the machine by; names the
+#       /tmp log and the stderr tag only. The CSV host column is the machine
+#       CLASS bench.sh measures itself (cpu-MHz-os, e.g. ppc7450-1250-10.4), so
+#       rows from one machine booted into different OSes stay apart and two
+#       machines of one model with different CPUs never pool. Slow emulated
+#       hosts need -t 300.
 #
-
 #   -S  accept Apple's SOFTWARE GL for a `-r gl` run. Off by default: a software
 #       GL run asserts clean on every other count and returns a number 5-10x too
 #       low, which reads exactly like a renderer regression.
@@ -93,34 +92,23 @@ while getopts "r:W:H:f:n:w:m:a:t:s:x:N:SA:" opt 2>/dev/null; do
 	esac
 done
 
-# Identity of the row, and it is REQUIRED. This used to fall back to
-# `hostname -s`, with every word of the warning below already written above the
-# code that did it anyway. A comment cannot fail a build, so it is now a check.
-#
-# What the fallback cost, measured 2026-08-23: 23 of the 164 rows in
-# benchmarks/results.csv carry a name the fleet does not use, among them
-# macs-Computer, g4733, intelmacmini233 and imacg5siMacG5. They are unusable
-# without a hand-built mapping and indistinguishable from real rows. An error
-# would have cost one run; the fallback cost 23 rows of history.
-#
-# The name carries two facts. It names the MACHINE, and on this fleet it also
-# names WHICH OS booted: the G3 does Panther and Tiger, the dual G5 does Panther,
-# Tiger and Leopard, and every partition answers `hostname` identically, so a
-# hostname-labelled row silently merges two operating systems. The ssh alias is
-# the only unique name (two partitions of one G3 share a hostname). fleet-bench.sh passes it
-# with -N; a hand-run bench must pass it too.
-#
-# Checked here, before any filesystem work, so a missing -N fails the same way on
-# any machine. Valid labels are the alias table in docs/BENCHMARKING.md, which
-# tests/test-repo.py enforces against benchmarks/results.csv. Issue #15.
+# -N is required (a hand-run bench must not drop its machine, issue #15). The
+# row label is the machine class below, never `hostname`, which is identical on
+# every partition of a multi-boot machine.
 if [ -z "$NAME" ]; then
-	echo 'bench.sh: -N is required. Label the row with the machine ssh alias,' >&2
-	echo 'bench.sh: e.g. -N <ssh-alias>. Refusing to fall back to hostname,' >&2
-	echo 'bench.sh: which on this fleet names neither the machine nor which' >&2
-	echo 'bench.sh: partition booted. Valid labels: docs/BENCHMARKING.md.' >&2
+	echo 'bench.sh: -N is required (the ssh alias; names the log and stderr tag).' >&2
 	exit 2
 fi
 HOSTN=$NAME
+# Class = cpu-MHz-os, listed in docs/BENCHMARKING.md. MHz via digit strip to
+# 10 MHz: 32-bit sh arithmetic overflows at 2.7 GHz.
+case "$(uname -p 2>/dev/null)" in
+	powerpc) CLASS_CPU=$(machine 2>/dev/null) ;;
+	*) CLASS_CPU=$(uname -m) ;;
+esac
+CLASS_HZ=$(sysctl -n hw.cpufrequency 2>/dev/null)
+CLASS_OS=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1,2)
+CLASS="${CLASS_CPU:-unknown}${CLASS_HZ:+-${CLASS_HZ%???????}0}-${CLASS_OS:-unknown}"
 
 # resolve the screen-mode dash parm (overrides config.cfg at video init).
 # fullscreen (exclusive, sets a real 800x600 mode, no compositor) is the default
@@ -329,7 +317,7 @@ bench_fail () {
 	echo "bench.sh: $1" >&2
 	echo "---- last 20 lines of $LOG ----" >&2
 	tail -20 "$PLAIN" >&2
-	echo "$HOSTN,$REND,${W}x${H},$SCREENMODE,$MAP,$FRAMES,ERR,ERR,ERR,"
+	echo "$CLASS,$REND,${W}x${H},$SCREENMODE,$MAP,$FRAMES,ERR,ERR,ERR,"
 	rm -f "$PLAIN"
 	exit 1
 }
@@ -425,5 +413,5 @@ RUNSCSV=$(echo "$MEAS" | tr '\n' '|' | sed 's/|$//')
 
 restore_cfg
 rm -f "$PLAIN"
-echo "[$HOSTN] $REND ${W}x${H} $SCREENMODE (actual ${MODE:-?}) map=$MAP frames=$FRAMES${EXTRA:+ [$EXTRA]} : median ${FMED} fps  (runs: $RUNSCSV)  GPU=${GLREND:-n/a}" >&2
-echo "$HOSTN,$REND,${W}x${H},$SCREENMODE,$MAP,$FRAMES,$FMIN,$FMED,$FMAX,$RUNSCSV"
+echo "[$HOSTN $CLASS] $REND ${W}x${H} $SCREENMODE (actual ${MODE:-?}) map=$MAP frames=$FRAMES${EXTRA:+ [$EXTRA]} : median ${FMED} fps  (runs: $RUNSCSV)  GPU=${GLREND:-n/a}" >&2
+echo "$CLASS,$REND,${W}x${H},$SCREENMODE,$MAP,$FRAMES,$FMIN,$FMED,$FMAX,$RUNSCSV"

@@ -14,7 +14,7 @@ cat > "$T/scripts/shared.sh" <<'STUB'
 [ "$1" = fleet-hosts.sh ] || exit 2
 shift
 echo "fleet-hosts $*" >> "$STUB_LOG"
-printf 'hostA\nhostB\n'
+[ "${STUB_NONE:-0}" = 1 ] || printf 'hostA\nhostB\n'
 STUB
 for s in sync-build-host.sh build-server-linux.sh; do
 	printf '#!/bin/sh\necho "%s $*" >> "$STUB_LOG"\n' "$s" > "$T/scripts/$s"
@@ -50,6 +50,13 @@ ok "fleet-bench: iterates the table's hosts" $r
 grep -q "^sync-build-host.sh boxZ" "$T/log"; ok "build-server: remote path syncs the named host" $?
 grep -q 'scp -q boxZ:oldmac/dist/server/half-life-server-v9-linux-x86_64.tar.gz' "$T/log"; ok "build-server: fetches the tarball from the named host" $?
 : > "$T/log"
-(cd "$T" && env -u HOST scripts/build-server-x86_64.sh --version v9 >/dev/null 2>&1)
-grep -q '^build-server-linux.sh --arch x86_64 --version v9' "$T/log"; ok "build-server: unset HOST builds here" $?
+(cd "$T" && env -u HOST -u RETRO_BENCH_LOCK STUB_UP=hostA BENCH_NO_LOCK=1 scripts/build-server-x86_64.sh --version v9 >/dev/null 2>&1)
+grep -q 'fleet-hosts --cap docker' "$T/log"; ok "build-server: unset HOST asks the table for a docker host" $?
+grep -q "^sync-build-host.sh hostA" "$T/log"; ok "build-server: unset HOST builds on the first docker host" $?
+: > "$T/log"
+(cd "$T" && env -u HOST STUB_NONE=1 scripts/build-server-x86_64.sh --version v9 >/dev/null 2>&1)
+grep -q '^build-server-linux.sh --arch x86_64 --version v9' "$T/log"; ok "build-server: no docker host builds here" $?
+: > "$T/log"
+(cd "$T" && HOST=local scripts/build-server-x86_64.sh --version v9 >/dev/null 2>&1)
+grep -q '^build-server-linux.sh --arch x86_64 --version v9' "$T/log"; ok "build-server: HOST=local builds here" $?
 exit $fail

@@ -10,18 +10,17 @@ paths:
 
 # Legacy Mac Hardware & Build Traps
 
-Alias, CPU, GPU and OS tables: `docs/BENCHMARKING.md` ("Machines (SSH aliases)") and
+Machine-class, CPU, GPU and OS tables: `docs/BENCHMARKING.md` ("Machines (machine classes)") and
 `README.md`. Do not restate them here.
 
 ## Machines
 
 - **Legacy slices build on Intel minis; arm64 builds locally** using the four drivers in `docs/BUILD-COMMANDS.md`. PowerPC boxes are bench/test targets and Tiger G4 DMG hosts. Legacy drivers run on the mini. `docs/adr/0005`
-- **`mini-intel` and `mini-intel2` build alike but bench differently** (different
+- **The two Intel minis build alike but bench differently** (different
   CPU, RAM and cache, same model and OS). Never pool them into one "Intel" class for
   a measurement. Ask `scripts/pick-build-host.sh` (`--status`, `--acquire LABEL`,
   `--release HOST`) instead of hardcoding; hand-started builds hold the lock too.
-- **THREE separate G5s: `imac-g5`, the dual (`g5-panther`/`g5-tiger`/`g5-desktop`)
-  and the QUAD (`quad-leopard`/`quad-tiger`).** Read the alias, never "the quad"
+- **THREE separate G5s: the iMac G5, the dual and the QUAD.** Read the alias, never "the quad"
   from memory; a round of quad deploys once hit the dual. `~/.ssh/config` is the
   authority (this repo has no `ssh_config`): grep it before touching a machine.
 - **Multi-boot machines (G3, dual G5, quad G5) share one IP per machine.** An alias

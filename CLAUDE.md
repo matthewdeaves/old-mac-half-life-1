@@ -29,4 +29,4 @@ Half-Life 1 on Xash3D FWGS as one universal fat `Half-Life.app` for PowerPC, Int
 - Slices/config → `.claude/rules/core-facts.md`, `docs/CORE-FACTS.md`
 - Layout → `.claude/rules/shipped-layout.md`, `docs/SHIPPED-LAYOUT.md`
 - Verification → `.claude/rules/build-verification.md`, `docs/BUILD-VERIFICATION.md`
-- VM → `docs/VM-TIGER.md`: `scripts/pick-bench-host.sh --run qemu-tiger3d <label> -- <script>`, frame check `scripts/vm-frame-check.sh`
+- VM → `docs/VM-TIGER.md`: `scripts/pick-bench-host.sh --run <vm alias from fleet-hosts.sh --role vm> <label> -- <script>`, frame check `scripts/vm-frame-check.sh`

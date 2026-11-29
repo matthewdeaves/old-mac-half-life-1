@@ -129,54 +129,7 @@ CXXINC="-isystem $SDK/usr/include/c++/4.0.0/powerpc-apple-darwin7"
 # passes, because those all look at the OUTPUT. Refuse to start instead.
 . "$ROOT/scripts/build-pins.sh"
 
-# fetch-sources.sh prefers a modern git under ~/local where one exists, because
-# Lion's own git is Xcode 4's 1.7. Read the trees back with the same one.
-PINGIT=git
-for cand in "$HOME/local/bin/git" /usr/local/bin/git /opt/homebrew/bin/git; do
-	[ -x "$cand" ] && { PINGIT="$cand"; break; }
-done
-
-# check_pin <label> <directory> <expected-commit>. git 1.7 has no `git -C`.
-check_pin() {
-	local have=""
-	if [ ! -d "$2/.git" ]; then
-		echo "!! $1: no source tree at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
-
-# check_sub <label> <directory> <expected-commit>. The menu, miniutl and
-# libbacktrace are submodules of the engine, and a superproject can record the
-# wrong commit for one while .gitmodules names the right fork. That happened, and
-# it silently built unported source, so check the commit rather than trusting that
-# `git submodule update` ran.
-check_sub() {
-	local have=""
-	if [ ! -e "$2/.git" ]; then
-		echo "!! $1: submodule missing at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
+. "$ROOT/scripts/pin-check.sh"
 
 echo "==> pre-flight: source trees at their pins"
 if [ -n "${ENGINE_OVERRIDE:-}" ]; then

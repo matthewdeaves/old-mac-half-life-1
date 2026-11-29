@@ -471,8 +471,10 @@ def test_drivers_refuse_a_tree_that_is_not_at_its_pin():
             continue
         if "PIN_ENGINE_COMMIT" not in text:
             missing.append("%s sources the pins but never compares PIN_ENGINE_COMMIT" % driver)
-        if "exit 1" not in text:
-            missing.append("%s checks a pin but never exits non-zero" % driver)
+        if not re.search(r'^\s*(?:\.|source)\s+\S*pin-check\.sh', text, re.M):
+            missing.append("%s never sources scripts/pin-check.sh" % driver)
+    if "exit 1" not in "\n".join(shell_commands(read("scripts/pin-check.sh"))):
+        missing.append("scripts/pin-check.sh checks a pin but never exits non-zero")
     check("every build driver reads the pins and refuses a mismatch",
           not missing, "\n".join(missing))
 
@@ -714,21 +716,18 @@ def test_every_repo_path_a_driver_reads_is_synced():
 # ------------------------------------------------------------ bench labels --
 
 def _registered_labels():
-    """Every machine label docs/BENCHMARKING.md recognises.
-
-    Two tables feed it: the current ssh aliases, and the seven historical
-    hostname labels that predate the alias rule. Only table rows inside those
-    two sections count, so prose elsewhere in the doc cannot widen the
-    allowlist by accident.
-    """
+    """Every machine class docs/BENCHMARKING.md lists (table rows in its
+    "Machines (machine classes)" section only, so prose cannot widen it)."""
     out = set()
     keep = False
     for line in read("docs/BENCHMARKING.md").splitlines():
         if line.startswith("## "):
-            keep = ("Machines (SSH aliases)" in line) or ("Row labels" in line)
+            keep = "Machines (machine classes)" in line
             continue
         if keep and line.lstrip().startswith("|"):
-            out.update(re.findall(r"`([^`]+)`", line))
+            cells = line.split("|")
+            if len(cells) > 2:
+                out.update(re.findall(r"`([^`]+)`", cells[1]))
     return out
 
 
@@ -760,14 +759,13 @@ def test_every_bench_label_is_registered():
     # and it would read as a pass, so prove both actually loaded.
     check("results.csv yielded rows to check", len(labels) > 100,
           "got %d rows" % len(labels))
-    check("BENCHMARKING.md yielded a label registry", len(known) > 15,
+    check("BENCHMARKING.md yielded a label registry", len(known) > 10,
           "got %d labels" % len(known))
 
     unknown = sorted(set(x for x in labels if x not in known))
     check("every host label in results.csv is registered in docs/BENCHMARKING.md",
           not unknown,
-          "unregistered: %s\nAdd the machine to the alias table, or the label to\n"
-          "the historical table, in docs/BENCHMARKING.md." % ", ".join(unknown))
+          "unregistered: %s\nAdd the machine class to the table in docs/BENCHMARKING.md." % ", ".join(unknown))
 
 
 def test_the_label_registry_discriminates():
@@ -778,11 +776,12 @@ def test_the_label_registry_discriminates():
     against answers known before reading the output.
     """
     known = _registered_labels()
-    check("registry accepts a current alias", "yosemite-tiger" in known)
-    check("registry accepts a secondary alias", "g3-tiger" in known)
-    check("registry accepts a historical label", "macs-Computer" in known)
+    check("registry accepts a machine class", "ppc7450-1250-10.4" in known)
+    check("registry keeps the two Intel minis apart",
+          "i386-2330-10.7" in known and "i386-1830-10.7" in known)
     check("registry rejects a name that is in no table",
-          "macs-Computer-2" not in known)
+          "ppc7450-1250-10.5" not in known)
+    check("registry rejects a hostname", "macs-Computer" not in known)
     check("registry is not simply everything",
           "Power Mac G3" not in known and "" not in known)
 
@@ -812,22 +811,26 @@ def test_bench_requires_an_explicit_machine_name():
 
 
 def test_no_fleet_machine_names_in_tooling():
-    """Public repo: scripts, tests and CI name no machine; they ask fleet-hosts.sh."""
+    """Public repo: scripts, tests, CI, docs and rules name no machine; they ask fleet-hosts.sh."""
     pat = re.compile(
-        r"\b(yosemite(-tiger)?|sawtooth|quicksilver|mini-g4|imac-g5|g5-(panther|tiger|desktop|leopard)"
-        r"|quad-(tiger|leopard)|mini-sl|mini-intel2?|imac-2019|lion-build1|snow-build1|sequoia-build"
-        r"|g3-(panther|tiger))\b")
+        r"\b(yosemite(-tiger|-g3)?|sawtooth|quicksilver(-g4)?|mini-g4|imac-g5|g5-(panther|tiger|desktop|leopard|imac)"
+        r"|quad-(tiger|leopard)|g5quad(-[a-z]+)?|mini-sl|mini-intel2?|imac-2019|lion-build[12]|snow-build1|sequoia-build"
+        r"|qemu-tiger3d|g3-(panther|tiger)|g4-(mini|quicksilver|sawtooth)|macs-Computer)\b")
     hits = []
-    for top in ("scripts", "tests", ".github"):
-        for dp, _, files in os.walk(os.path.join(REPO, top)):
-            for fn in files:
-                rel = os.path.relpath(os.path.join(dp, fn), REPO)
-                if rel in ("scripts/shared.sh", "tests/test-repo.py") or not fn.endswith((".sh", ".py", ".yml", ".md", ".conf")):
-                    continue
-                for n, line in enumerate(read(rel).splitlines(), 1):
-                    if pat.search(line):
-                        hits.append("%s:%d" % (rel, n))
-    check("no fleet machine name in scripts/, tests/ or .github/", not hits,
+    tops = ("scripts", "tests", ".github", "docs", ".claude", "benchmarks")
+    files = [t for t in ("README.md", "CLAUDE.md", "BUGFIXES.md")]
+    for top in tops:
+        for dp, _, fns in os.walk(os.path.join(REPO, top)):
+            files += [os.path.relpath(os.path.join(dp, fn), REPO) for fn in fns]
+    for rel in files:
+        if rel in ("scripts/shared.sh", "tests/test-repo.py"):
+            continue
+        if not rel.endswith((".sh", ".py", ".yml", ".md", ".conf", ".csv")):
+            continue
+        for n, line in enumerate(read(rel).splitlines(), 1):
+            if pat.search(line):
+                hits.append("%s:%d" % (rel, n))
+    check("no fleet machine name in scripts, tests, CI, docs, rules or benchmarks", not hits,
           "ask scripts/shared.sh fleet-hosts.sh instead:\n" + "\n".join(hits[:20]))
 
 
