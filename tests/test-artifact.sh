@@ -30,7 +30,7 @@ DMG="${1:-}"
 if [ -z "$DMG" ]; then
 	DMG="$(ls -t "$REPO"/dist/Half-Life-OldMac-*.dmg 2>/dev/null | head -1)"
 fi
-[ -n "$DMG" ] && [ -f "$DMG" ] || { echo "no disk image given and none found in dist/" >&2; exit 1; }
+[ -n "$DMG" ] && [ -f "$DMG" ] || { echo "SKIP: needs a built .dmg (none given, none in dist/)" >&2; exit 77; }
 
 MNT="/tmp/hl-artifact-test.$$"
 FAILED=0

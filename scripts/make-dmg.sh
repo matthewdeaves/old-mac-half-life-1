@@ -863,8 +863,9 @@ if [ "$SHIP_MODS_APP" = yes ]; then
   echo "[make-dmg] mod builds bundled and arch-checked: $nmods"
 fi
 
-# md5 helper that is portable across this box and Tiger (both BSD md5): the hash
-# is the last whitespace field of `md5 <file>` on macOS/Tiger.
+# md5 of a local file: BSD md5 on a Mac, md5sum on Linux.
+md5f() { if command -v md5 >/dev/null 2>&1; then md5 "$1" | awk '{print $NF}'; else md5sum "$1" | awk '{print $1}'; fi; }
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 # ---- ad-hoc code-sign the staged bundles ---------------------------------
 # macOS on arm64 refuses to map a page whose code signature does not validate
 # and kills the process with CODESIGNING / Invalid Page. Signing also gives each
@@ -928,7 +929,7 @@ if [ -x "$REPO_ROOT/scripts/make-dmg-layout.sh" ]; then
 fi
 
 src_sums() { while IFS= read -r f; do
-  printf '%s  %s\n' "$(md5 "$IMG/$f" | awk '{print $NF}')" "$f"; done < "$SHIP_LIST" | sort; }
+  printf '%s  %s\n' "$(md5f "$IMG/$f")" "$f"; done < "$SHIP_LIST" | sort; }
 SRC_SUMS="$(src_sums)"
 
 mkdir -p "$REPO_ROOT/dist"
@@ -938,18 +939,18 @@ attempt=0; verified=no
 while [ "$attempt" -lt 3 ]; do
   attempt=$((attempt + 1))
   echo "[make-dmg] attempt $attempt/3: ship staged image to $DMG_HOST and run hdiutil"
-  ssh "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
-  rsync -a -e 'ssh -o ServerAliveInterval=15' "$IMG/" "$DMG_HOST:$REMOTE/img/"
+  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
+  rsync -a -e "ssh $SSH_OPTS" "$IMG/" "$DMG_HOST:$REMOTE/img/"
   scp -q "$SHIP_LIST" "$DMG_HOST:$REMOTE/ship-files.txt"
   # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
-  ssh "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
+  ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
     hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
       -ov -format UDZO '$REMOTE/out.dmg' >/dev/null && \
     hdiutil verify '$REMOTE/out.dmg' >/dev/null"
 
   # md5 the shipped files INSIDE the finished image (mount -> hash -> detach) at
   # a private mountpoint (not /Volumes) to dodge any stale same-name mount.
-  DMG_SUMS=$(ssh "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF' || true
+  DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF'
 REM="$1"; MP="$REM/mnt"
 mkdir -p "$MP"
 hdiutil detach "$MP" >/dev/null 2>&1 || true
@@ -959,7 +960,7 @@ while IFS= read -r f; do
 done < "$REM/ship-files.txt" | sort
 hdiutil detach "$MP" >/dev/null 2>&1 || hdiutil detach -force "$MP" >/dev/null 2>&1 || true
 REMOTE_EOF
-)
+) || { DMG_SUMS="ssh/hdiutil step failed"; echo "[make-dmg] WARNING: remote verify step failed (attempt $attempt)" >&2; }
   if [ "$DMG_SUMS" = "$SRC_SUMS" ]; then verified=yes; break; fi
   echo "[make-dmg] WARNING: DMG contents differ from source (attempt $attempt) - retrying" >&2
   echo "--- source ---"; echo "$SRC_SUMS"
@@ -975,10 +976,10 @@ echo "[make-dmg] verified: engine + game code inside the DMG match source byte-f
 
 # Fetch the container back and confirm scp didn't corrupt it in transit either.
 scp -q "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
-RMT_MD5=$(ssh "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
-LCL_MD5=$(md5 "$OUT" | awk '{print $NF}')
+RMT_MD5=$(ssh $SSH_OPTS "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
+LCL_MD5=$(md5f "$OUT")
 [ "$RMT_MD5" = "$LCL_MD5" ] || { echo "[make-dmg] FATAL: scp corrupted $OUT ($RMT_MD5 != $LCL_MD5)" >&2; exit 1; }
-ssh "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || true
+ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || echo "[make-dmg] note: could not remove $REMOTE on $DMG_HOST" >&2
 
 echo "[make-dmg] OK - $OUT"
 echo "           container md5 $LCL_MD5, contents verified vs source, built on $DMG_HOST"

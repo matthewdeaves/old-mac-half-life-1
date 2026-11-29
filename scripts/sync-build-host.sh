@@ -13,7 +13,7 @@
 # repo and the machine that builds from it drift silently, and the drift is
 # invisible in the build output because every driver still runs and still says ok.
 #
-# Measured on 2026-08-05, mini-intel against this repo. Five files differed and
+# Measured on 2026-08-05, a Lion mini against this repo. Five files differed and
 # the repo was newer in every case, so a full universal build had just run with:
 #   * build-lion.sh that never cleared its destdir, so a waf task that failed
 #     while still exiting 0 would leave the PREVIOUS run's binaries in place

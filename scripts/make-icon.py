@@ -6,12 +6,11 @@ Takes a source PNG (any background - solid white, solid black, or already
 transparent) and produces a Mac OS .icns file that renders correctly on
 **every** target in our bench fleet:
 
-  yosemite     10.3.9 Panther     PPC G3 (Rage 128)
-  quicksilver  10.4.11 Tiger      PPC G4 (Radeon 9000)
-  mini-g4      10.4.11 Tiger      PPC G4 (Radeon 9200)
-  imac-g5      10.5.8 Leopard     PPC G5 (Radeon 9600)
-  mini-intel   10.7.5 Lion        x86_64 (GMA 950)
-  imac-2019    15.7   Sequoia     x86_64 (Radeon Pro 580X)
+  10.3.9 Panther     PPC G3 (Rage 128)
+  10.4.11 Tiger      PPC G4 (Radeon 9000, 9200)
+  10.5.8 Leopard     PPC G5 (Radeon 9600)
+  10.7.5 Lion        x86_64 (GMA 950)
+  15.7 Sequoia       x86_64 (Radeon Pro 580X)
 
 Pipeline:
 

@@ -1,6 +1,6 @@
 # Tests
 
-Five layers, split by what they need to run.
+Eight layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
 
 | | Needs | Runs |
 |---|---|---|
@@ -9,6 +9,9 @@ Five layers, split by what they need to run.
 | `test-artifact.sh` | a Mac and a built `.dmg` | by hand before cutting a release |
 | `test-mod-dylibs.sh` | a Mac and a folder of mod dylibs | on each machine in the fleet |
 | `test-frame.sh` | a deployed game on a fleet machine | after a renderer change, on one machine per class |
+| `test-flashlight.py` | an engine checkout (`vendor/engine-src`) and a C compiler | after a dynamic-light change |
+| `test-ripples.py` | a saved baseline `gl_warp.c` and an engine checkout | after a ripple-upload change |
+| `test-zip.py` | macOS and `installer/OMArchive.m` | after an installer archive-reader change |
 
 ```sh
 python3 tests/test-repo.py -v
@@ -19,7 +22,7 @@ tests/test-frame.sh quicksilver
 tests/frame-check.py some-screenshot.png
 ```
 
-The first two exit with the number of failed checks.
+The first two exit with the number of failed checks. CI runs every test and lists the ones that skipped for lack of input.
 
 `test-mod-dylibs.sh` is deliberately a different SHAPE from the other two: it is
 the only test here whose answer depends on which machine runs it. `dlopen` only

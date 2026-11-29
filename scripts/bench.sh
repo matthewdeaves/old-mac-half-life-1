@@ -380,9 +380,9 @@ GLREND=$(grep "GL_RENDERER:" "$PLAIN" | tail -1 | sed 's/.*GL_RENDERER: //')
 #
 #    Nor is it simply "headless", which was the next guess and is also wrong.
 #    Measured the same day, all three over the same ssh path:
-#      mini-sl      NVIDIA GeForce 9400, no display  -> Apple Software Renderer
-#      mini-intel2  GMA 950,             no display  -> Intel GMA 950 OpenGL Engine
-#      mini-g4      ATY RV280,     1024x768 display  -> hardware
+#      a Snow Leopard mini  NVIDIA GeForce 9400, no display  -> Apple Software Renderer
+#      a Lion mini  GMA 950,             no display  -> Intel GMA 950 OpenGL Engine
+#      a Tiger mini      ATY RV280,     1024x768 display  -> hardware
 #    So it is driver-specific: the GMA 950 hands out an accelerated context with
 #    nothing plugged in, the 9400 will not. Check the machine rather than
 #    assuming, and if it is one that needs a screen, a DVI/HDMI dummy EDID plug

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Linux x86_64 dedicated server on whichever host actually has it free
-# right now, preferring imac-2019 for speed but never depending on it alone.
+# right now, preferring the native Intel host for speed but never depending on it alone.
 #
 # usage: scripts/build-server-x86_64.sh [--version V]
 #   HOST=imac-2019 or HOST=workstation forces one path; unset picks automatically.
@@ -8,15 +8,15 @@
 #         direct build-server-linux.sh run - callers should not need to know
 #         which host actually built it.
 #
-# WHY THIS EXISTS, and why imac-2019 is PREFERRED, never REQUIRED
+# WHY THIS EXISTS, and why the Intel host is PREFERRED, never REQUIRED
 #
 # build-server-linux.sh --arch x86_64 runs `docker build --platform linux/amd64`.
-# On imac-2019 (Intel) that is native; on this arm64 workstation it is emulated.
+# On the Intel host that is native; on this arm64 workstation it is emulated.
 # Issue #22, measured 2026-08-30: built the server on both from the same pins and
 # diffed every shipped binary (xash, filesystem_stdio.so, hl_amd64.so,
 # client_amd64.so) with sha256 - byte-for-byte identical. So the only difference
 # is build speed, not correctness, which is exactly the condition under which a
-# "prefer the fast one" default is safe. imac-2019 is one Mac mini shared with
+# "prefer the fast one" default is safe. The Intel host is shared with
 # every other port's build/bench work; if it is busy, off or unreachable, this
 # falls back to building right here rather than blocking on it. Never make it
 # the only path - the user's own words, asking for this script.
@@ -75,7 +75,7 @@ case "$HOST" in
 		echo "[build-server-x86_64] building on imac-2019 (native linux/amd64)"
 		"$REPO_ROOT/scripts/sync-build-host.sh" imac-2019
 		[ -n "$VERSION" ] || VERSION="$(cat "$REPO_ROOT/VERSION" 2>/dev/null || echo unknown)"
-		ssh imac-2019 "cd oldmac && scripts/build-server-linux.sh --arch x86_64 --version $VERSION"
+		ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 imac-2019 "cd oldmac && scripts/build-server-linux.sh --arch x86_64 --version $VERSION"
 		# Pull the artifact back so it lands in dist/server/ here too, whichever
 		# host actually built it - the caller should not need to know or care.
 		# Named explicitly rather than a remote glob: a glob with no local match

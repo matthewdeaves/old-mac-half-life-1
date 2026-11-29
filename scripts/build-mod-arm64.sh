@@ -4,7 +4,7 @@
 #   scripts/build-mod-arm64.sh <hlsdk-branch> [<hlsdk-branch> ...]
 #   scripts/build-mod-arm64.sh --all
 #
-# RUN THIS ON THE APPLE SILICON BOX, not on a mini. Xcode 4.6 on Lion predates
+# RUN THIS ON THE APPLE SILICON BOX (macOS only: uses BSD stat), not on a mini. Xcode 4.6 on Lion predates
 # arm64 by seven years; there is no flag, no SDK and no toolchain that makes a
 # 2011 machine emit ARM64 code. Exactly the same reason scripts/build-arm64.sh
 # exists for the engine, and this is its counterpart for the 25 mod dylib pairs.

@@ -5,7 +5,7 @@
 #   ./build-mod.sh <hlsdk-branch> [<hlsdk-branch> ...]
 #   ./build-mod.sh --all
 #
-# RUN THIS ON AN INTEL LION MINI (mini-intel or mini-intel2). Ask which is free
+# RUN THIS ON AN INTEL LION MINI (either one). Ask which is free
 # with `scripts/pick-build-host.sh --status`, claim it with `--acquire mods`.
 # Never build on the PPC boxes - they are bench/test targets.
 #

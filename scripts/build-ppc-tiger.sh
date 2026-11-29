@@ -1,6 +1,6 @@
 #!/bin/bash
 # Phase 3a - PowerPC Half-Life (Xash3D FWGS) for Mac OS X 10.4 Tiger (G4).
-# RUN THIS ON AN INTEL LION MINI - either mini-intel or mini-intel2 (identical
+# RUN THIS ON AN INTEL LION MINI - either a Lion mini or a second Lion mini (identical
 # Macmini2,1 / 10.7.5 / same toolchain). CROSS-compiles the PPC slice on Intel.
 # It runs LOCALLY on that box and does no ssh of its own, so pick-build-host.sh
 # does not apply here - run `scripts/pick-build-host.sh --status` to see which
@@ -51,7 +51,7 @@ set -euo pipefail
 
 # --- toolchain / SDK ---------------------------------------------------------
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer  # for git etc.
-# oldmac: overridable so a host without /Developer/SDKs can build. imac-2019
+# oldmac: overridable so a host without /Developer/SDKs can build. a 2019 iMac
 # is macOS 15 with a sealed system volume, where that path can never exist;
 # its real SDKs live at ~/SDKs/*.sdk. Default unchanged, so the Lion minis
 # behave exactly as before. Issue #22.
@@ -360,7 +360,7 @@ echo "    re-stamped tiger exec+dylibs -> $(lipo -info "$APP/xash3d" | sed 's/.*
 # Retail content is a convenience for playing this slice on a bench box, not a
 # build input: make-universal.sh takes the code out of $APP and ships no
 # content. A mini that has lost ~/hl-assets must not fail the release build
-# over it (measured on mini-intel 2026-09-07).
+# over it (measured on a Lion mini 2026-09-07).
 if [ -d "$ASSETS" ]; then
 	cp -R "$ASSETS"/. "$APP/valve/"
 else

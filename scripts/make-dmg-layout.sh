@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Produce the .DS_Store that gives the release image a laid-out Finder window,
+# macOS only (Finder, BSD stat). Produce the .DS_Store that gives the release image a laid-out Finder window,
 # and print its path. Issue #23.
 #
 # WHY THIS IS A SEPARATE STEP, AND WHY IT RUNS HERE

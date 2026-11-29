@@ -79,7 +79,7 @@ case "$SCREENMODE" in
 	*) echo "fleet-bench.sh: bad -s mode '$SCREENMODE' (fullscreen|borderless|windowed)" >&2; exit 2 ;;
 esac
 
-# default fleet (SSH host aliases). sawtooth is offline -> excluded.
+# default fleet (SSH host aliases). one G4 is offline -> excluded.
 if [ "$#" -gt 0 ]; then
 	HOSTS="$*"
 else

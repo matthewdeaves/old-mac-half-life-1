@@ -40,7 +40,7 @@ HOLD="${HOLD:-60}"
 # svc_voiceinit makes the client open the microphone mid-connect, and on a
 # 10.14+ host whose TCC grant does not match this build's ad-hoc signature
 # that open blocks on a permission prompt with nobody there to answer it:
-# measured on imac-2019 2026-09-22, the log stops at "voice: before capture
+# measured on a 2019 iMac 2026-09-22, the log stops at "voice: before capture
 # open" and never loads the map. That is a headless-method confound, not a
 # server fault. voice_enable is FCVAR_ARCHIVE, so the run edits config.cfg and
 # the original is put back afterwards. VOICE=1 keeps the player's own voice setting.
@@ -209,7 +209,7 @@ fi
 if [ "$LOCAL" = 1 ]; then
 	RAW=$(bash -s "$DEST_DIR" "$ADDR" "$TIMEOUT" "$HOLD" "$VOICE" <<<"$JOIN_SCRIPT")
 else
-	RAW=$(ssh "$HOST" bash -s "$DEST_DIR" "$ADDR" "$TIMEOUT" "$HOLD" "$VOICE" <<<"$JOIN_SCRIPT")
+	RAW=$(ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" bash -s "$DEST_DIR" "$ADDR" "$TIMEOUT" "$HOLD" "$VOICE" <<<"$JOIN_SCRIPT")
 fi
 
 echo "$RAW" | sed 's/^/  /'

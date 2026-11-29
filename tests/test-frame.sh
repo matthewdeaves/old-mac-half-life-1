@@ -22,7 +22,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOST="${1:?usage: tests/test-frame.sh HOST [map]}"
+[ -n "${1:-}" ] || { echo "SKIP: needs a deployed fleet host; usage: tests/test-frame.sh HOST [map]" >&2; exit 77; }
+HOST="$1"
 MAP="${2:-crossfire}"
 
 # Claim the machine. The guard names the host rather than testing that the

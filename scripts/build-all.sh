@@ -41,11 +41,11 @@ mkdir -p "$LOGDIR"
 # ~/oldmac on a build mini is a hand-managed tree, not a clone. Nothing pulls, so
 # it drifts from the repo silently and every driver still reports ok.
 #
-# Measured on 2026-08-05: mini-intel had FIVE stale drivers and had just produced
+# Measured on 2026-08-05: a Lion mini had FIVE stale drivers and had just produced
 # a full universal build with a build-lion.sh that never cleared its destdir, a
 # make-universal.sh that swallowed an install_name_tool failure, and both PowerPC
 # drivers writing BUILD-STAMP from the pin rather than from the tree, so the stamp
-# that exists to catch a stale build was itself stale. mini-intel2 was missing
+# that exists to catch a stale build was itself stale. another Lion mini was missing
 # build-all.sh and fetch-sources.sh outright. Which host the picker handed out
 # decided which build you got.
 #
