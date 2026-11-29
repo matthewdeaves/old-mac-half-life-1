@@ -26,7 +26,7 @@ the writable root is the folder holding the `.app` (`XASH3D_BASEDIR`). `docs/adr
 - **A deployed folder holds our three `.app`s, the player's `valve/`, their mod
   gamedirs and `last-run.log`, nothing else.** A loose `xash3d` or `lib*.dylib`
   beside the bundle is build spill, and it is loaded IN PREFERENCE to the bundle's
-  copy, silently. Both Intel minis had some from 25 July 2026 (fixed in 45d367e).
+  copy, silently.
 - **Build output goes under `dist/`, and no script writes to a Desktop.**
 - **`deploy-dmg.sh` names spill and leaves it. It prunes only named game-code files
   an older release left in the player's `valve/`.** Never add a general sweep of that
