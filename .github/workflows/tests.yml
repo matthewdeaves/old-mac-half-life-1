@@ -19,6 +19,8 @@ jobs:
           python-version: "3.x"
       - name: Repo invariants
         run: python3 tests/test-repo.py -v
+      - name: lock-check verdicts
+        run: tests/test-lock-check.sh
 
   shell-syntax:
     # The build drivers cannot be executed here (no PowerPC toolchain, no fleet),

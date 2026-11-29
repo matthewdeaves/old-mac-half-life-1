@@ -7,27 +7,9 @@
 # exit 0: the host is free, or the lock on it is ours. Go ahead.
 # exit 1: somebody else holds it, or it is unreachable. Do not write.
 #
-# WHY A CHECK AND NOT A CLAIM
-#
-# The other repos gate their fleet scripts by re-execing under
-# `pick-bench-host.sh --run`, which acquires and then releases. That is wrong for
-# the three scripts here. The documented build flow in CLAUDE.md is
-#
-#     HOST=$(scripts/pick-build-host.sh --acquire LABEL)
-#     scripts/sync-build-host.sh $HOST
-#     ssh $HOST 'cd oldmac && scripts/build-all.sh'
-#     scripts/pick-build-host.sh --release $HOST
-#
-# so the caller ALREADY holds the lock when the sync runs. try_acquire claims
-# with a bare `mkdir` that fails when the directory exists even if we own it
-# (pick-build-host.sh, try_acquire), so a claim here would fail on every
-# legitimate build; and --run's release would free the mini out from under a
-# build that is still going. A check has neither problem: it passes when the
-# lock is ours, passes when there is no lock, and refuses only for somebody else.
-#
-# It reads the lock through the picker's own --status so there is one probe
-# implementation. pick-build-host.sh is the canonical copy owned by
-# old-mac-build-host and is not ours to edit.
+# Advisory: it reads the lock through `pick-build-host.sh --status` and does not
+# take it (the caller already holds it, and the picker's claim is not reentrant),
+# so a claim made after the read is not seen. The caller's own claim is the guard.
 set -u
 
 HOST="${1:-}"
