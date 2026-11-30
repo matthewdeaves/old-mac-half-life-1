@@ -9,7 +9,7 @@
 #   README.txt                          same text as the one inside the folder
 #   Half-Life/                          drag this to Applications
 #     Half-Life.app  Half-Life Mods.app  Half-Life System Report.app
-#     valve/PUT YOUR VALVE FILES HERE.txt
+#     PUT YOUR valve FOLDER HERE.txt   (no empty valve/ folder: the app's "needs your game data" dialog fires only when valve/ is absent)
 #     Fix Launch Problems.command  README.txt  CONTROLS.txt  BUILD-INFO.txt
 # DMG_HOST is a Tiger Mac (hdiutil UDZO; the caller holds its claim, e.g. under pick-bench-host.sh --run).
 # Output: OUT_DIR/Half-Life-<VERSION>-Classic-Mac.dmg, every file md5-checked inside the finished image.
@@ -17,7 +17,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="${1:?signed stage dir}"; OUT="${2:?out dir}"; HOST="${3:?dmg host}"; VER="${4:?version, e.g. 1.9.24}"
 IMG="$OUT/img"; DMG="$OUT/Half-Life-$VER-Classic-Mac.dmg"; VOL="Half-Life $VER"
-rm -rf "$IMG"; mkdir -p "$IMG/Half-Life/valve"
+rm -rf "$IMG"; mkdir -p "$IMG/Half-Life"
 for a in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app"; do
 	[ -d "$STAGE/$a" ] || { echo "!! $STAGE/$a missing" >&2; exit 1; }
 	cp -a "$STAGE/$a" "$IMG/Half-Life/"
@@ -25,13 +25,12 @@ done
 cp -p "$STAGE/Fix Launch Problems.command" "$STAGE/README.txt" "$STAGE/BUILD-INFO.txt" "$IMG/Half-Life/"
 cp "$ROOT/docs/CONTROLS.md" "$IMG/Half-Life/CONTROLS.txt"
 cp -p "$STAGE/README.txt" "$IMG/README.txt"
-cat > "$IMG/Half-Life/valve/PUT YOUR VALVE FILES HERE.txt" <<'NOTE'
-Put your own Half-Life game files in this folder.
+cat > "$IMG/Half-Life/PUT YOUR valve FOLDER HERE.txt" <<'NOTE'
+Put your own Half-Life "valve" folder in this folder, right beside Half-Life.app.
 
-Copy the CONTENTS of the "valve" folder from your retail copy of Half-Life
-(Steam or disc) into here, whole and unmodified. This folder must end up
-containing pak0.pak, liblist.gam, the .wad files and the maps, models, sound,
-sprites and gfx folders.
+Copy the whole "valve" folder from your retail copy of Half-Life (Steam or
+disc), whole and unmodified. It must contain pak0.pak, liblist.gam, the .wad
+files and the maps, models, sound, sprites and gfx folders.
 
 This game does not include Valve's game data. You can delete this note.
 NOTE
