@@ -289,13 +289,16 @@ sysreport"
 # fingerprint differently on each side and the directory reports drift forever.
 # A check that cries wolf is worse than no check, because it teaches you to run
 # the sync that silences it. Byte order on both sides, always.
+# .DS_Store is Finder's, never the repo's: a mini's installer/ carried one, the
+# fingerprint differed forever and every sync said "COPY DID NOT TAKE" (Jenkins
+# pipeline-halflife #10). It is left out of both sides and removed after the unpack.
 fp_local () {
-	( cd "$1" 2>/dev/null && find . -type f | LC_ALL=C sort | while read -r f; do
+	( cd "$1" 2>/dev/null && find . -type f ! -name .DS_Store | LC_ALL=C sort | while read -r f; do
 		echo "$f $(local_md5 "$f")"; done ) | local_md5
 }
 fp_remote () {
 	ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" \
-		'cd oldmac/'"$1"' 2>/dev/null && find . -type f | LC_ALL=C sort | while read -r f; do
+		'cd oldmac/'"$1"' 2>/dev/null && find . -type f ! -name .DS_Store | LC_ALL=C sort | while read -r f; do
 			echo "$f $(md5 -q "$f")"; done | md5 -q' 2>/dev/null
 }
 
@@ -347,7 +350,7 @@ for d in $DIRS; do
 	fi
 	send_dir () {
 		COPYFILE_DISABLE=1 tar $TAR_CREATE_FLAGS -cf - "$1" \
-			| ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && LC_ALL=C tar xf - -C oldmac"
+			| ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && LC_ALL=C tar xf - -C oldmac && find oldmac/$1 -name .DS_Store -exec rm -f {} \\;"
 	}
 	if retry3 send_dir "$d"; then
 		r2=$(fp_remote "$d")

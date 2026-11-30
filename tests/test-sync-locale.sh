@@ -35,6 +35,8 @@ check "--all: no tar without the locale" "$(grep 'tar xf' "$W/ssh.log" | grep -v
 
 : > "$W/ssh.log"; run fakemini
 check "directory sync unpacks with LC_ALL=C" "$(grep -c "LC_ALL=C tar xf - -C oldmac" "$W/ssh.log")" 1
+check "directory sync: the far fingerprint ignores Finder's .DS_Store" "$(grep -c '! -name .DS_Store | LC_ALL=C sort' "$W/ssh.log" | sed 's/^[1-9]$/some/')" some
+check "directory sync: the unpack removes a stray .DS_Store" "$(grep -cF 'find oldmac/installer -name .DS_Store -exec rm -f {} \;' "$W/ssh.log")" 1
 check "directory sync: no tar without the locale" "$(grep 'tar xf' "$W/ssh.log" | grep -vc 'LC_ALL=C tar')" 0
 
 check "push-arm64-slice.sh: its remote tar sets the locale" "$(grep -c "LC_ALL=C tar xf" "$REPO/scripts/push-arm64-slice.sh")" 1
