@@ -4,6 +4,11 @@
 # a Linux toolchain, and none is needed.
 #
 # usage: scripts/build-server-linux.sh [--arch x86_64|aarch64] [--version V]
+#            [--git-commit SHA] [--git-dirty yes|no|unknown]
+#   --git-commit/--git-dirty: provenance computed by the machine that owns the
+#   git checkout, for runs inside a synced copy with no .git (build-server-
+#   x86_64.sh over ssh). Without them it asks git itself, and only inside a work
+#   tree; otherwise the build id is "unknown" with no +dirty claim.
 # output: dist/server/half-life-server-<version>-linux-<arch>.tar.gz
 #
 # Requires Docker (or Colima).
@@ -49,12 +54,16 @@ cd "$REPO_ROOT"
 
 ARCH="x86_64"
 VERSION=""
+GIT_COMMIT=""
+GIT_DIRTY_ARG=""
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--arch)    ARCH="${2:?--arch needs a value}"; shift 2 ;;
 		--version) VERSION="${2:?--version needs a value}"; shift 2 ;;
-		-h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+		--git-commit) GIT_COMMIT="${2:?--git-commit needs a value}"; shift 2 ;;
+		--git-dirty)  GIT_DIRTY_ARG="${2:?--git-dirty needs yes|no|unknown}"; shift 2 ;;
+		-h|--help) sed -n '2,15p' "$0"; exit 0 ;;
 		*) echo "$0: unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
@@ -66,9 +75,23 @@ case "$ARCH" in
 esac
 
 [ -n "$VERSION" ] || VERSION="$(cat "$REPO_ROOT/VERSION" 2>/dev/null || echo unknown)"
-GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-GIT_DIRTY=""
-git diff --quiet 2>/dev/null || GIT_DIRTY="+dirty"
+# Provenance: passed in by the caller, else computed only inside a git work
+# tree. ~/oldmac on a build host has no .git, and there `git diff --quiet`
+# fails, which used to read as "+dirty".
+if [ -z "$GIT_COMMIT" ] || [ -z "$GIT_DIRTY_ARG" ]; then
+	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		[ -n "$GIT_COMMIT" ] || GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+		if [ -z "$GIT_DIRTY_ARG" ]; then
+			if git diff --quiet HEAD 2>/dev/null; then GIT_DIRTY_ARG=no; else GIT_DIRTY_ARG=yes; fi
+		fi
+	fi
+fi
+[ -n "$GIT_COMMIT" ] || GIT_COMMIT="unknown"
+case "$GIT_DIRTY_ARG" in
+	yes) GIT_DIRTY="+dirty" ;;
+	no|unknown|"") GIT_DIRTY="" ;;
+	*) echo "$0: --git-dirty must be yes, no or unknown" >&2; exit 2 ;;
+esac
 BUILD_DATE="$(date -u '+%Y-%m-%d %H:%M UTC')"
 
 IMAGE="oldmac-halflife-server-build:deb11"

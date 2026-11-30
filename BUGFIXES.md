@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-30 server BUILD-INFO said "git unknown+dirty"
+Cause: build-server-x86_64.sh runs build-server-linux.sh on a build host inside `~/oldmac`, a synced copy with no `.git`. There `git rev-parse` gave "unknown" and `git diff --quiet` failed, which read as dirty.
+Fix: build-server-x86_64.sh computes the short commit and real dirtiness in the checkout (`git diff --quiet HEAD`) and passes `--git-commit`/`--git-dirty` over ssh; build-server-linux.sh uses them, asks git only inside a work tree, and writes "unknown" with no `+dirty` when it cannot tell. A dirty tree prints a warning.
+
 ## 2026-11-30 macho-archs.py crashed on every thin Mach-O
 Cause: it read 8 bytes of header, but a thin file's cputype and cpusubtype sit at bytes 4 to 12, so `struct.unpack` raised on the game dylibs (`hl_*.dylib`, `client_*.dylib`). Fat files worked, so the release checks that only read `xash3d.bin` never saw it.
 Fix: read 12 bytes; `tests/test-macho-archs.py` covers a thin and a fat header.

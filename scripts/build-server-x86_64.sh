@@ -26,9 +26,20 @@ done
 
 _PICK="$REPO_ROOT/scripts/pick-bench-host.sh"
 
+# Provenance comes from THIS checkout; the build host's ~/oldmac has no .git.
+GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+	if git diff --quiet HEAD 2>/dev/null; then GIT_DIRTY=no; else GIT_DIRTY=yes; fi
+else
+	GIT_DIRTY=unknown
+fi
+if [ "$GIT_DIRTY" = yes ]; then
+	echo "[build-server-x86_64] WARNING: working tree is dirty; BUILD-INFO will say +dirty. Do not publish this as a release." >&2
+fi
+
 build_locally() {
 	echo "[build-server-x86_64] building here (emulated linux/amd64)"
-	"$REPO_ROOT/scripts/build-server-linux.sh" --arch x86_64 ${VERSION:+--version "$VERSION"}
+	"$REPO_ROOT/scripts/build-server-linux.sh" --arch x86_64 ${VERSION:+--version "$VERSION"} --git-commit "$GIT_COMMIT" --git-dirty "$GIT_DIRTY"
 }
 
 if [ -z "${HOST:-}" ]; then
@@ -49,7 +60,7 @@ case "$HOST" in
 		echo "[build-server-x86_64] building on $HOST (native linux/amd64)"
 		"$REPO_ROOT/scripts/sync-build-host.sh" "$HOST"
 		[ -n "$VERSION" ] || VERSION="$(cat "$REPO_ROOT/VERSION" 2>/dev/null || echo unknown)"
-		ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" "cd oldmac && scripts/build-server-linux.sh --arch x86_64 --version $VERSION"
+		ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$HOST" "cd oldmac && scripts/build-server-linux.sh --arch x86_64 --version $VERSION --git-commit $GIT_COMMIT --git-dirty $GIT_DIRTY"
 		# Named explicitly, not a remote glob: a glob with no match is passed
 		# through literally only by default bash settings.
 		TARBALL="half-life-server-$VERSION-linux-x86_64.tar.gz"
