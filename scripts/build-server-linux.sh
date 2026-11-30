@@ -206,6 +206,10 @@ done
 cat > "$WORK/build-in-container.sh" <<CONTAINER_SCRIPT
 #!/bin/sh
 set -e
+# Hand /work back to the caller however this exits. The container builds as root and the
+# probe chowns out/ to hlprobe; Docker Desktop hides that, a native Linux host keeps it and
+# the next run cannot even rm its own dist/ tree.
+trap 'chown -R $(id -u):$(id -g) /work 2>/dev/null || true' EXIT
 
 # -8 is not optional. Xash3D FWGS defaults to 32-bit output, because GoldSrc
 # mods were 32-bit, and on a 64-bit-only container that fails configure with
