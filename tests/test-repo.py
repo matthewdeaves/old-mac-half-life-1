@@ -821,27 +821,48 @@ def test_bench_requires_an_explicit_machine_name():
 
 
 def test_no_fleet_machine_names_in_tooling():
-    """Public repo: scripts, tests, CI, docs and rules name no machine; they ask fleet-hosts.sh."""
+    """Public repo: no fleet host name or LAN address anywhere in the tracked tree (paths or contents).
+
+    Machines are named by hardware role (g4-mini-tiger, g5-imac, ...); the real
+    alias lives in old-mac-build-host's private fleet tables. The old names are
+    already public in history, so listing them here leaks nothing new.
+    """
+    import subprocess
     pat = re.compile(
-        r"\b(yosemite(-tiger|-g3)?|sawtooth|quicksilver(-g4)?|mini-g4|imac-g5|g5-(panther|tiger|desktop|leopard|imac)"
-        r"|quad-(tiger|leopard)|g5quad(-[a-z]+)?|mini-sl|mini-intel2?|imac-2019|lion-build[12]|snow-build1|sequoia-build"
-        r"|qemu-tiger3d|g3-(panther|tiger)|g4-(mini|quicksilver|sawtooth)|macs-Computer)\b")
+        r"(?<![A-Za-z])(yosemite(-tiger|-g3)?|(?<!g4-)sawtooth|quicksilver(-g4)?|mini-g4|imac-g5"
+        r"|g5-(panther|tiger|desktop|leopard)|(?<!g5-)quad-(tiger|leopard)|g5quad(-[a-z]+)?|mini-sl|mini-intel2?"
+        r"|(?<!intel-)imac-2019|lion-build[12]|snow-build1|sequoia-build|qemu-tiger3d|g3-(panther|tiger)"
+        r"|g4-(mini(?!-tiger)|quicksilver)|macs-Computer|Hayleys-[A-Za-z-]*Air)(?![A-Za-z])"
+        r"|\b(10\.188|192\.168)\.[0-9]+\.[0-9]+\b|[A-Za-z0-9-]+\.lan\b")
+    # Self-test: the detector must fire on a bad line and stay quiet on a good one.
+    check("fleet-name detector fires on a fleet name",
+          all(pat.search(x) for x in ("mini-g4", "ssh imac-g5", "192.168.1.5", "box.lan", "x_yosemite_y")))
+    check("fleet-name detector accepts hardware-role names",
+          not any(pat.search(x) for x in ("g4-mini-tiger", "g4-sawtooth-tower", "g3-bw-panther", "g5-tower-tiger",
+                                         "intel-imac-2019", "g5-quad-tiger", "Yosemite", "Quicksilver")))
+    files = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], stdout=subprocess.PIPE,
+                           check=True).stdout.decode("utf-8", "replace").split("\0")
     hits = []
-    tops = ("scripts", "tests", ".github", "docs", ".claude", "benchmarks")
-    files = [t for t in ("README.md", "CLAUDE.md", "BUGFIXES.md")]
-    for top in tops:
-        for dp, _, fns in os.walk(os.path.join(REPO, top)):
-            files += [os.path.relpath(os.path.join(dp, fn), REPO) for fn in fns]
     for rel in files:
-        if rel in ("scripts/shared.sh", "tests/test-repo.py"):
+        if not rel or rel == "tests/test-repo.py":
             continue
-        if not rel.endswith((".sh", ".py", ".yml", ".md", ".conf", ".csv")):
+        if pat.search(rel):
+            hits.append(rel + " (path)")
             continue
-        for n, line in enumerate(read(rel).splitlines(), 1):
+        try:
+            with open(os.path.join(REPO, rel), "rb") as f:
+                raw = f.read()
+        except OSError:
+            continue
+        if b"\0" in raw:
+            continue
+        for n, line in enumerate(raw.decode("utf-8", "replace").splitlines(), 1):
             if pat.search(line):
                 hits.append("%s:%d" % (rel, n))
-    check("no fleet machine name in scripts, tests, CI, docs, rules or benchmarks", not hits,
-          "ask scripts/shared.sh fleet-hosts.sh instead:\n" + "\n".join(hits[:20]))
+                break
+    check("no fleet machine name or LAN address anywhere in the tracked tree", not hits,
+          "name machines by hardware role, ask scripts/shared.sh fleet-hosts.sh for aliases:\n"
+          + "\n".join(hits[:20]))
 
 
 def test_text_input_test_uses_bounded_ssh():
