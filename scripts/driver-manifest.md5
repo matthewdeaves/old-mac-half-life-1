@@ -17,4 +17,4 @@ b228ef3744ff9da14610d85441818313  build-mod.sh
 4c83ba6fd7ea6520cdc873c8cfe0263b  patch-hlsdk-ppc-darwin.py
 f196deffbfc32fe17a7cf25dd24edde5  patch-hlsdk-shared-clientbugs.py
 02670392bfbfd43f9e1ef28bb9c1efce  patch-hlsdk-xcompile-ppc.py
-93e208b83c774728462b3461e49dd6c2  build-server-linux.sh
+dd6f45047b9de059d619c90cf6ea4024  build-server-linux.sh
