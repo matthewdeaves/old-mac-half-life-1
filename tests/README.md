@@ -1,6 +1,6 @@
 # Tests
 
-Fourteen layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
+Fifteen layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
 
 | | Needs | Runs |
 |---|---|---|
@@ -8,6 +8,7 @@ Fourteen layers, split by what they need to run. A test whose input is missing p
 | `test-lock-check.sh` | nothing (stub picker) | anywhere; CI runs it |
 | `test-host-selection.sh` | nothing (fake ssh and fleet table) | anywhere; CI runs it |
 | `test-pin-check.sh` | git | anywhere; CI runs it |
+| `test-sync-locale.sh` | nothing (fake ssh) | anywhere |
 | `test-make-dmg-docs.sh` | nothing | anywhere; CI runs it |
 | `test-make-dmg-flow.sh` | nothing (fake hosts, hdiutil, codesign) | anywhere; CI runs it |
 | `test-vm-frame-check.sh` | nothing (fake ssh and shared.sh) | anywhere; CI runs it |

@@ -206,7 +206,7 @@ if [ "$MODE" = "--all" ]; then
 	fi
 	tmp="/tmp/oldmac-tree-$$.tar"
 	git archive --format=tar HEAD > "$tmp" || { echo "!! git archive failed" >&2; exit 1; }
-	if ! ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && tar xf - -C oldmac" < "$tmp"; then
+	if ! ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && LC_ALL=C tar xf - -C oldmac" < "$tmp"; then
 		echo "!! failed to unpack the tree on $HOST" >&2
 		rm -f "$tmp"; exit 1
 	fi
@@ -347,7 +347,7 @@ for d in $DIRS; do
 	fi
 	send_dir () {
 		COPYFILE_DISABLE=1 tar $TAR_CREATE_FLAGS -cf - "$1" \
-			| ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && tar xf - -C oldmac"
+			| ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" "mkdir -p oldmac && LC_ALL=C tar xf - -C oldmac"
 	}
 	if retry3 send_dir "$d"; then
 		r2=$(fp_remote "$d")

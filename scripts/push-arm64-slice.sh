@@ -79,7 +79,7 @@ echo "==> copying the arm64 slice ($n files) to $HOST"
 # Modern macOS pax metadata is rejected by Lion's tar. These are build
 # products; carry their bytes and executable modes, without extended attributes.
 if ! ( cd "$OLDMAC/dist" && COPYFILE_DISABLE=1 tar --format=ustar -cf - arm64 ) | \
-     ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" 'mkdir -p oldmac/dist && tar xf - -C oldmac/dist'; then
+     ssh -o ConnectTimeout=10 -o BatchMode=yes "$HOST" 'mkdir -p oldmac/dist && LC_ALL=C tar xf - -C oldmac/dist'; then
 	echo "!! transfer failed" >&2
 	exit 1
 fi
