@@ -129,3 +129,14 @@ CSV records what actually ran, so every row is honest, but the request was lost
 with no warning. It now canonicalises the mode, passes `-s` through, and compares
 it against field 4 of the line `bench.sh` returns, shouting `SCREENMODE MISMATCH`
 on stderr if the two disagree.
+
+## v1.9.23 against the v1.9.24 candidate, interleaved (2026-11-30)
+
+`bench.sh`, gl 800x600 fullscreen, map `c0a0`, 300 frames, vsync off, 2 measured runs per leg after 1 warmup, legs A B A B A B (6 samples a side). Both apps sat side by side on the machine with the same retail `valve/` linked in. The engine pins did not move between the two, so this is a same-engine check.
+
+| class | v1.9.23 mean (min-max, stdev) | candidate mean (min-max, stdev) |
+|---|---|---|
+| `i386-2260-10.6` | 244.67 (242.95-245.46, 0.96) | 244.25 (243.68-245.74, 0.71) |
+| `ppc7450-1240-10.4` | 81.41 (77.52-89.58, 4.03) | 81.09 (66.32-91.12, 7.84) |
+
+The Panther G3 and the 1830 MHz Lion mini produced no rows (see `docs/INCIDENTS.md`, 2026-11-30). The G4's spread is the machine's, not the build's: its own A legs span 77.5 to 89.6.
