@@ -58,6 +58,8 @@ clang -arch "$ARCH" -mmacosx-version-min="$ARM64_MIN" \
 	-framework Cocoa -framework Foundation -framework OpenGL \
 	-Wall -Wno-deprecated-declarations -O2 -o "$OUT/sysreport" $SOURCES -I"$SRC"
 
+clang -arch "$ARCH" -mmacosx-version-min="$ARM64_MIN" -framework CoreFoundation \
+	-Wall -O2 -o "$OUT/hl-untranslocate" "$SRC/untranslocate.c"
 echo "==> verifying"
 info="$(lipo -info "$OUT/sysreport" | sed 's/.*: //')"
 [ "$info" = "$ARCH" ] || { echo "!! expected $ARCH, got '$info'" >&2; exit 1; }
@@ -77,7 +79,7 @@ echo "    ok  $ARCH, floor macOS $vm, no outside dependencies"
 # fuse it once sysreport/ has moved on. Same reasoning as the Mods app; see
 # scripts/arm64-stamp.sh and docs/adr/0015. Issue #4.
 . "$ROOT/scripts/arm64-stamp.sh"
-oldmac_src_stamp $SOURCES "$SRC"/*.h > "$OUT/BUILD-STAMP"
+oldmac_src_stamp $SOURCES "$SRC/untranslocate.c" "$SRC"/*.h > "$OUT/BUILD-STAMP"
 echo "    source stamp $( cat "$OUT/BUILD-STAMP" )"
 
 echo

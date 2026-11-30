@@ -176,6 +176,9 @@ unset OLDMAC_INTEL_ARCH
 run ppc-tiger scripts/build-ppc-tiger.sh
 run ppc-panther scripts/build-ppc-panther.sh
 run universal scripts/make-universal.sh
+# Before the app: it also builds hl-untranslocate, which make-app.sh copies into
+# Half-Life.app (App Translocation, macOS 10.12+).
+run sysreport scripts/build-sysreport.sh
 run app       scripts/make-app.sh dist/universal dist/universal-app/Half-Life.app
 
 # The other two shipped apps. These were left out for a long time on the grounds
@@ -192,7 +195,6 @@ run app       scripts/make-app.sh dist/universal dist/universal-app/Half-Life.ap
 # deliberately: it takes hours, it is driven per-branch by scripts/build-mod.sh,
 # and its output is an input to the step below rather than part of it.
 run installer scripts/build-installer.sh
-run sysreport scripts/build-sysreport.sh
 
 summary
 echo "All steps completed. This says the drivers succeeded, NOT that the result is"

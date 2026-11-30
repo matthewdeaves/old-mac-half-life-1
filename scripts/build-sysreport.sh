@@ -58,6 +58,10 @@ SDK_X64=/Developer/SDKs/MacOSX10.5.sdk
 [ -d "$SDK_X64" ]  || { echo "ERROR: missing 10.5 SDK: $SDK_X64" >&2; exit 1; }
 
 SOURCES="$SRC/main.m $SRC/SRController.m"
+# hl-untranslocate: the App Translocation resolver Half-Life.app's launcher calls
+# on macOS 10.12+ (sysreport/untranslocate.c). Built here because this script
+# already makes the Intel slices; make-app.sh copies it into Half-Life.app.
+HELPER="$SRC/untranslocate.c"
 
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 
@@ -95,7 +99,7 @@ if [ -f "$ARM64_SLICE" ]; then
 	# built on the dev box and carried here, nothing cleans it up, and a stale one
 	# fuses silently. Issue #4, docs/adr/0015.
 	. "$ROOT/scripts/arm64-stamp.sh"
-	WANT_STAMP="$( oldmac_src_stamp $SOURCES "$SRC"/*.h )" || exit 1
+	WANT_STAMP="$( oldmac_src_stamp $SOURCES "$HELPER" "$SRC"/*.h )" || exit 1
 	GOT_STAMP="$( cat "$ROOT/dist/sysreport-arm64/BUILD-STAMP" 2>/dev/null || true )"
 	if [ "$GOT_STAMP" != "$WANT_STAMP" ]; then
 		echo "!! the arm64 slice was NOT built from this sysreport/ source" >&2
@@ -114,6 +118,17 @@ else
 	echo "    NO arm64 slice; Apple Silicon will run this under Rosetta 2"
 fi
 lipo -create $SLICES -output "$BUILD/sysreport"
+
+# hl-untranslocate: Intel only (PowerPC never runs a 10.12+ OS) plus the arm64
+# slice when present, which the stamp check above already vetted.
+clang -arch i386 -isysroot "$SDK_I386" -mmacosx-version-min=10.4 -framework CoreFoundation \
+	-Wall -O2 -o "$BUILD/hl-untranslocate-i386" "$HELPER"
+clang -arch x86_64 -isysroot "$SDK_X64" -mmacosx-version-min=10.5 -framework CoreFoundation \
+	-Wall -O2 -o "$BUILD/hl-untranslocate-x86_64" "$HELPER"
+HSLICES="$BUILD/hl-untranslocate-i386 $BUILD/hl-untranslocate-x86_64"
+[ -f "$ROOT/dist/sysreport-arm64/hl-untranslocate" ] && HSLICES="$HSLICES $ROOT/dist/sysreport-arm64/hl-untranslocate"
+lipo -create $HSLICES -output "$BUILD/hl-untranslocate"
+lipo -info "$BUILD/hl-untranslocate"
 # Lion's lipo cannot NAME arm64 and prints its raw cputype (16777228). That is
 # correct output, not an error.
 lipo -info "$BUILD/sysreport"

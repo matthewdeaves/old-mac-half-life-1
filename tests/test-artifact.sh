@@ -82,6 +82,9 @@ BIN="$APP/Contents/MacOS/xash3d.bin"
 # supports what it claims to support, and deriving it from the file under test
 # would make it agree with whatever shipped.
 setis "engine executable is ppc750 ppc7400 i386 x86_64 arm64" "ppc750 ppc7400 i386 x86_64 arm64" "$BIN"
+# App Translocation resolver the launcher runs on macOS 10.12+ (scripts/make-app.sh,
+# sysreport/untranslocate.c). Intel and arm64 only: no PowerPC Mac runs 10.12.
+setis "hl-untranslocate is i386 x86_64 arm64" "i386 x86_64 arm64" "$APP/Contents/MacOS/hl-untranslocate"
 
 # The exact-subtype rule. A generic ppc slice in the EXECUTABLE is the failure
 # mode that bricks a G3 on Tiger, so assert the absence explicitly rather than

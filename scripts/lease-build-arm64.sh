@@ -47,7 +47,7 @@ bad=0
 while IFS= read -r f; do
 	got="$(python3 "$ROOT/scripts/macho-archs.py" "$f" 2>/dev/null || true)"
 	[ "$got" = "arm64" ] || { echo "    !! $f: '$got'"; bad=1; }
-done < <(find "$OUT/dist" -type f \( -name '*.dylib' -o -name xash3d -o -name installer -o -name sysreport \))
+done < <(find "$OUT/dist" -type f \( -name '*.dylib' -o -name xash3d -o -name installer -o -name sysreport -o -name hl-untranslocate \))
 for d in arm64 installer-arm64 sysreport-arm64; do
 	[ -s "$OUT/dist/$d/BUILD-STAMP" ] || { echo "    !! $d has no BUILD-STAMP"; bad=1; }
 done

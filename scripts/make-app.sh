@@ -58,6 +58,18 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Half-Life"
 # SDL dylib carries only the slices that need it and is harmless on a PowerPC machine.
 cp "$SRC"/xash3d "$SRC"/*.dylib "$APP/Contents/MacOS/"
 mv "$APP/Contents/MacOS/xash3d" "$APP/Contents/MacOS/xash3d.bin"
+# The App Translocation resolver the launcher below calls on macOS 10.12+
+# (sysreport/untranslocate.c, built by scripts/build-sysreport.sh, which
+# build-all.sh runs before this step). Without it a quarantined first launch
+# still works out the problem and tells the player what to do, but cannot fix
+# it on its own, so a release must carry it (tests/test-artifact.sh checks).
+UNTRANSLOCATE="${UNTRANSLOCATE:-$REPO/dist/sysreport-build/hl-untranslocate}"
+if [ -f "$UNTRANSLOCATE" ]; then
+	cp "$UNTRANSLOCATE" "$APP/Contents/MacOS/hl-untranslocate"
+	chmod +x "$APP/Contents/MacOS/hl-untranslocate"
+else
+	echo "WARNING: $UNTRANSLOCATE missing; this app cannot undo App Translocation" >&2
+fi
 
 # Launcher wrapper. Two things here are essential and non-obvious:
 #  1. XASH3D_BASEDIR points the engine at the folder CONTAINING the .app, so the
@@ -107,6 +119,34 @@ cat > "$APP/Contents/MacOS/xash3d" <<WRAP
 # on a 2019 iMac/Sequoia via a Desktop alias to a home-folder install.
 HERE="\$(cd -P "\$(dirname "\$0")" && pwd -P)"
 export XASH3D_BASEDIR="\$(cd -P "\$HERE/../../.." && pwd -P)"
+
+# Gatekeeper App Translocation (macOS 10.12+): a quarantined Half-Life.app that
+# Finder has not moved on its own runs from a random read-only mount,
+# .../AppTranslocation/<uuid>/d/Half-Life.app, holding the .app and nothing
+# else. XASH3D_BASEDIR above is then that empty "d" folder: no valve/, and the
+# read-only test below wrongly blames the disk image. hl-untranslocate (built
+# from sysreport/untranslocate.c) asks Security.framework for the app's real
+# location; failing that, try the two other places a player keeps the game,
+# then say exactly what to do. Never taken before 10.12: nothing translocates.
+case "\$XASH3D_BASEDIR" in
+*/AppTranslocation/*)
+	REALAPP="\$("\$HERE/hl-untranslocate" "\$(cd -P "\$HERE/../.." && pwd -P)" 2>/dev/null)" || REALAPP=""
+	if [ -n "\$REALAPP" ]; then
+		XASH3D_BASEDIR="\$(dirname "\$REALAPP")"
+	elif [ -d "\$HOME/Library/Application Support/Half-Life/valve" ]; then
+		XASH3D_BASEDIR="\$HOME/Library/Application Support/Half-Life"
+	elif [ -d "/Applications/Half-Life/valve" ]; then
+		XASH3D_BASEDIR="/Applications/Half-Life"
+	else
+		MSG="macOS is running Half-Life.app from a temporary read-only copy (App Translocation), so it cannot see the valve folder next to it. Double-click 'Fix Launch Problems.command' on the disk image once, or move the whole Half-Life folder to Applications with the Finder, then open Half-Life.app again."
+		osascript -e "display dialog \"\$MSG\" buttons {\"OK\"} default button 1 with icon stop with title \"Half-Life cannot find its folder\"" >/dev/null 2>&1 || {
+			printf '%s\n' "\$MSG" > /tmp/why-half-life-did-not-open.txt 2>/dev/null &&
+				open -e /tmp/why-half-life-did-not-open.txt 2>/dev/null || echo "\$MSG" >&2; }
+		exit 1
+	fi
+	echo "App Translocation: using \$XASH3D_BASEDIR" >&2
+	export XASH3D_BASEDIR ;;
+esac
 export DYLD_LIBRARY_PATH="\$HERE"
 cd "\$XASH3D_BASEDIR"
 LOG="\$XASH3D_BASEDIR/last-run.log"

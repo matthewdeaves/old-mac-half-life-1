@@ -80,6 +80,10 @@ long long OMFreeSpaceAt( NSString *path );
 /* Is the volume holding `path` mounted read-only? True for a mounted .dmg, which
  * is how we catch someone running this app straight off the release image. */
 BOOL OMPathIsReadOnly( NSString *path );
+
+/* [[NSBundle mainBundle] bundlePath] with Gatekeeper App Translocation undone
+ * (macOS 10.12+); use it wherever the folder BESIDE this app matters. */
+NSString *OMBundlePath( void );
 BOOL OMPathIsWritableDirectory( NSString *path );
 
 /* md5 of a file as lowercase hex, or nil. Uses /sbin/md5, which exists on 10.3

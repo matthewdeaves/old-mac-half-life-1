@@ -1,4 +1,4 @@
-a1fc3aa428380b496483708548224647  build-all.sh
+7f0c2d96b6dc8fadd19e0d05a6d632e5  build-all.sh
 fcc91308c32a112cf521e38a7d266346  build-pins.sh
 f6f93bb66a2db1dab8a4ff9bac572e64  pin-check.sh
 fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
@@ -6,9 +6,9 @@ fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
 38510374c1c7ffe456dbe5c7e450517b  build-ppc-tiger.sh
 735dc1b94c5d48c465107156ef817083  build-ppc-panther.sh
 4cedd572ce7cc1951838df21692afcfb  make-universal.sh
-d13a02c42287e28b54296d83fe84d57e  make-app.sh
+6ff5209cb5a30e98f96ab90badeb2812  make-app.sh
 e599e52806f59bd4b1693228661725f6  build-installer.sh
-f4426b35db35a5659b1a68d9f1d50950  build-sysreport.sh
+984cb171ddb7ffa3f9176a5f1febc617  build-sysreport.sh
 735724ab452e4996d76959c1eef039d4  arm64-stamp.sh
 b228ef3744ff9da14610d85441818313  build-mod.sh
 3c4d1dabdec28486fbdc159b6cc76294  fuse-mod-arm64.sh

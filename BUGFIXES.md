@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-30 App Translocation: launcher blamed the disk image; Mods and System Report looked beside a throwaway mount
+On 10.12+ a quarantined, never-Finder-moved Half-Life.app runs from a random read-only .../AppTranslocation/<uuid>/d holding only the .app, so the launcher's XASH3D_BASEDIR had no valve/ and failed the write test with "cannot run from the disk image". Half-Life Mods.app and System Report derive the game folder from their bundle path the same way.
+Fix: new `hl-untranslocate` (sysreport/untranslocate.c, built by build-sysreport.sh and -arm64.sh, copied into Contents/MacOS by make-app.sh; build-all.sh now builds sysreport before the app) calls SecTranslocateIsTranslocatedURL / SecTranslocateCreateOriginalPathForURL through dlsym; the launcher uses it only under /AppTranslocation/, then tries ~/Library/Application Support/Half-Life and /Applications/Half-Life, else names the fix. OMBundlePath (installer) and SRBundlePath (sysreport) do the same in ObjC. test-artifact.sh requires the helper as i386 x86_64 arm64. Compile-checked against the 10.3.9/10.4u SDKs; the 10.12+ path needs a quarantined launch on modern macOS (pending).
+
 ## 2026-11-30 server build left root/hlprobe-owned files in dist/ on native Linux docker
 Cause: the container builds as root and the probe chowns out/ to hlprobe; Docker Desktop maps bind-mount ownership away, a native Linux host does not, so the next run could not rm its own work tree.
 Fix: the generated container script traps EXIT and chowns /work back to the calling user's uid:gid.
