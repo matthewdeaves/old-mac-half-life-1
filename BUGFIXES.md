@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-30 server build left root/hlprobe-owned files in dist/ on native Linux docker
+Cause: the container builds as root and the probe chowns out/ to hlprobe; Docker Desktop maps bind-mount ownership away, a native Linux host does not, so the next run could not rm its own work tree.
+Fix: the generated container script traps EXIT and chowns /work back to the calling user's uid:gid.
+
 ## 2026-11-30 server startup probe could not write its log on native Linux docker
 Cause: the probe ran as `hlprobe` but wrote `/work/probe.log` into the bind-mounted work dir, which belongs to the invoking user with mode 775. Docker Desktop on the Mac build hosts ignores bind-mount ownership, so it only failed on a native Linux host.
 Fix: the log goes to `/work/probe/probe.log`, inside the directory already chowned to `hlprobe`.
