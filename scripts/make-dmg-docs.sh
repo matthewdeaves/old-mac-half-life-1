@@ -57,25 +57,28 @@ merge and nothing of ours to overwrite by accident.
 
 INSTALL
 -------
-1. Make a folder called Half-Life in /Applications and copy everything from
-   this disk image into it: Half-Life.app, Half-Life Mods.app, Half-Life
-   System Report.app and "Fix Launch Problems.command". (Not Desktop,
-   Documents or Downloads: recent macOS silently blocks an unsigned app
-   writing there.)
-2. Copy your own "valve" folder into /Applications/Half-Life, beside
-   Half-Life.app, whole and unmodified. It should contain at least:
+1. Drag the "Half-Life" folder from this disk image to your Applications
+   folder. (Not Desktop, Documents or Downloads: recent macOS silently blocks
+   an unsigned app writing there.)
+2. Put your own game files in /Applications/Half-Life/valve (the folder is
+   there waiting, with a note in it). Copy the CONTENTS of your retail "valve"
+   folder into it, whole and unmodified. It should contain at least:
        valve/pak0.pak
        valve/liblist.gam
        valve/*.wad   (halflife.wad, decals.wad, liquids.wad, xeno.wad, ...)
        valve/maps/  valve/models/  valve/sound/  valve/sprites/  valve/gfx/
-3. On macOS 10.12 or newer, double-click "Fix Launch Problems.command" in that
-   folder once (see TROUBLESHOOTING below). On older systems it just tells
-   you there is nothing to fix.
+3. On macOS 10.12 or newer, double-click "Fix Launch Problems.command" in the
+   Half-Life folder once (see TROUBLESHOOTING below). If macOS will not open
+   it, right-click it and choose Open, or use System Settings > Privacy &
+   Security > Open Anyway. On older systems it just says there is nothing to
+   fix.
 4. Double-click Half-Life.app.
 
 Final layout:
    /Applications/Half-Life/Half-Life.app     (ours: engine + Mac game code inside)
    /Applications/Half-Life/valve/            (yours: retail game data, untouched)
+
+The default controls are listed in CONTROLS.txt in the same folder.
 
 DISPLAY
 -------
@@ -211,9 +214,8 @@ echo
 
 if ! touch "$HERE/.hlfixtest" 2>/dev/null; then
 	echo "This is the read-only disk image, so there is nothing to fix here."
-	echo "Copy Half-Life.app, Half-Life Mods.app, Half-Life System Report.app and"
-	echo "this file into a new folder /Applications/Half-Life first, put your own"
-	echo "valve folder beside them, then run this from there."
+	echo "Drag the whole Half-Life folder to /Applications first, put your own game"
+	echo "files in its valve folder, then run this from there."
 	echo
 	printf 'Press Return to close this window...'
 	read -r _
