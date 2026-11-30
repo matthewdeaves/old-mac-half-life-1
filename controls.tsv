@@ -1,0 +1,27 @@
+# Example controls.tsv for Half-Life on Xash3D (the valve/ dir of the bundle; verify before adopting).
+@engine	xash
+# type	action	keys	commands/constraint
+bind	move forward	w,uparrow	+forward
+bind	move back	s,downarrow	+back
+bind	strafe left	a	+moveleft
+bind	strafe right	d	+moveright
+bind	turn left	leftarrow	+left
+bind	turn right	rightarrow	+right
+bind	jump	space	+jump
+bind	crouch	ctrl	+duck
+bind	fire	mouse1	+attack
+bind	alt fire	mouse2	+attack2
+bind	use	e	+use
+bind	reload	r	+reload
+bind	flashlight	f	impulse 100
+bind	next weapon	mwheeldown	invnext
+bind	previous weapon	mwheelup	invprev
+bind	scores	tab	+showscores
+bind	chat	y	messagemode
+bind	team chat	u	messagemode2
+cvar	mouse not inverted	m_pitch	>0	0.022
+bind	slot 1	1	slot1
+bind	slot 2	2	slot2
+bind	slot 3	3	slot3
+bind	slot 4	4	slot4
+bind	slot 5	5	slot5
