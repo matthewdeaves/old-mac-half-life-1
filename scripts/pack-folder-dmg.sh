@@ -11,11 +11,17 @@
 #     Half-Life.app  Half-Life Mods.app  Half-Life System Report.app
 #     PUT YOUR valve FOLDER HERE.txt   (no empty valve/ folder: the app's "needs your game data" dialog fires only when valve/ is absent)
 #     Fix Launch Problems.command  README.txt  CONTROLS.txt  BUILD-INFO.txt
-# DMG_HOST is a Tiger Mac (hdiutil UDZO; the caller holds its claim, e.g. under pick-bench-host.sh --run).
+# DMG_HOST is a Tiger Mac (hdiutil UDZO). The script claims it with pick-bench-host.sh --run, unless the
+# caller already holds that host's claim (RETRO_BENCH_LOCK == DMG_HOST), the same guard make-dmg.sh uses.
 # Output: OUT_DIR/Half-Life-<VERSION>-Classic-Mac.dmg, every file md5-checked inside the finished image.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="${1:?signed stage dir}"; OUT="${2:?out dir}"; HOST="${3:?dmg host}"; VER="${4:?version, e.g. 1.9.24}"
+_PICK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pick-bench-host.sh"
+if [ "${RETRO_BENCH_LOCK:-}" != "$HOST" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
+	export RETRO_BENCH_LOCK="$HOST"
+	exec "$_PICK" --run "$HOST" "pack-folder-dmg" -- "$0" "$@"
+fi
 IMG="$OUT/img"; DMG="$OUT/Half-Life-$VER-Classic-Mac.dmg"; VOL="Half-Life $VER"
 rm -rf "$IMG"; mkdir -p "$IMG/Half-Life"
 for a in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app"; do
