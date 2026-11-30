@@ -303,10 +303,10 @@ done
 useradd -m -u 1502 hlprobe 2>/dev/null || true
 mkdir -p /work/probe
 chown -R hlprobe /work/probe /work/out
-su hlprobe -c 'cd /work/probe && timeout 10 stdbuf -oL -eL /work/out/xash -dedicated > /work/probe.log 2>&1' || true
-if ! grep -qiE "xash|adding directory|game librar" /work/probe.log; then
+su hlprobe -c 'cd /work/probe && timeout 10 stdbuf -oL -eL /work/out/xash -dedicated > /work/probe/probe.log 2>&1' || true
+if ! grep -qiE "xash|adding directory|game librar" /work/probe/probe.log; then
 	echo "[container] the server did not start:" >&2
-	cat /work/probe.log >&2
+	cat /work/probe/probe.log >&2
 	exit 1
 fi
 echo "[container] startup probe reached engine init"

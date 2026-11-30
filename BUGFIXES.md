@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-30 server startup probe could not write its log on native Linux docker
+Cause: the probe ran as `hlprobe` but wrote `/work/probe.log` into the bind-mounted work dir, which belongs to the invoking user with mode 775. Docker Desktop on the Mac build hosts ignores bind-mount ownership, so it only failed on a native Linux host.
+Fix: the log goes to `/work/probe/probe.log`, inside the directory already chowned to `hlprobe`.
+
 ## 2026-11-30 server BUILD-INFO said "git unknown+dirty"
 Cause: build-server-x86_64.sh runs build-server-linux.sh on a build host inside `~/oldmac`, a synced copy with no `.git`. There `git rev-parse` gave "unknown" and `git diff --quiet` failed, which read as dirty.
 Fix: build-server-x86_64.sh computes the short commit and real dirtiness in the checkout (`git diff --quiet HEAD`) and passes `--git-commit`/`--git-dirty` over ssh; build-server-linux.sh uses them, asks git only inside a work tree, and writes "unknown" with no `+dirty` when it cannot tell. A dirty tree prints a warning.
