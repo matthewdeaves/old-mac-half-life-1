@@ -1,32 +1,19 @@
 #!/usr/bin/env bash
 # scripts/bench-adapter.sh -- Half-Life's port adapter for the shared
-# bench-evidence contract (build-host#104). Port-owned, like
-# dmg-port.conf/dmg-hooks.sh: never synced from old-mac-build-host, never
-# edited there. Contract: old-mac-build-host/docs/bench-evidence.md. Sourced
-# by scripts/bench-evidence.sh.
-#
-# #49 (build-host#105 pin migration): bench-evidence.sh now runs from the pin
-# cache (~/.cache/retro-shared/<sha>/), not from this repo's scripts/ next to
-# this file, so its own default lookup for this file
-# ($SELF_DIR/bench-adapter.sh) can no longer find it. Always invoke it as:
+# bench-evidence contract (old-mac-build-host docs/bench-evidence.md). Port-owned,
+# never synced from the build host. Sourced by bench-evidence.sh, which runs from
+# the pin cache, so invoke it as:
 #   BENCH_ADAPTER="$REPO_ROOT/scripts/bench-adapter.sh" \
 #     scripts/shared.sh bench-evidence.sh <host> <round> [--requested ...]
 #
-# Wraps scripts/bench.sh, which already IS this port's evidence harness
-# (docs/BENCHMARKING.md): launcher-only launch, the five run assertions
-# (bundled root present, dylib loaded, requested renderer actually loaded, no
-# host error, real hardware GL not Apple's software fallback), cfg-restore so
-# a benched cvar never becomes a machine's permanent default, and a CSV row
-# with per-run samples. bench.sh blocks until timerefresh finishes or its own
-# watchdog times it out, so bench_launch here is synchronous and always
-# leaves PID empty, same shape as quake3's safebench.sh wrap.
+# Wraps scripts/bench.sh (docs/BENCHMARKING.md), which is already this port's
+# evidence harness: it blocks until timerefresh finishes or its watchdog fires,
+# so bench_launch is synchronous and always leaves PID empty.
 
 # shellcheck disable=SC2034  # read by bench-evidence.sh after it sources this file
 PORT=halflife
 
-# build-host#107 fixed 2026-09-25: an absolute INSTALL_BIN no longer gets
-# $HOME mis-prepended, so this is a plain absolute path, matching
-# scripts/dmg-port.conf's INSTALL_DIR=/Applications/Half-Life.
+# Matches scripts/dmg-port.conf's INSTALL_DIR=/Applications/Half-Life.
 # shellcheck disable=SC2034  # read by bench-evidence.sh after it sources this file
 INSTALL_BIN='/Applications/Half-Life/Half-Life.app/Contents/MacOS/xash3d.bin'
 
@@ -39,8 +26,7 @@ BENCH_FRAMES="${BENCH_FRAMES:-300}"
 BENCH_RUNS="${BENCH_RUNS:-3}"
 BENCH_WARMUPS="${BENCH_WARMUPS:-1}"
 BENCH_SCREENMODE="${BENCH_SCREENMODE:-fullscreen}"
-# 300s covers qemu-tiger3d (QemuMac's emulated G4, TCG) same as the Quake
-# ports' bench.sh; every real Mac finishes well inside it.
+# 300s covers the emulated Tiger VM (TCG); every real Mac finishes well inside it.
 BENCH_TIMEOUT="${BENCH_TIMEOUT:-300}"
 # bench.sh's -x: console cvars run after map settle, before warmup, e.g.
 # "r_shadows 1". Empty by default (bench.sh's own default).
@@ -90,6 +76,8 @@ bench_launch() {
 		trap - INT TERM
 		if [ "$host" = workstation ]; then out="$(cat /tmp/launch-game-xash3d.log 2>&1)"
 		else out="$(ssh -o BatchMode=yes -o ConnectTimeout=30 "$host" 'cat /tmp/launch-game-xash3d.log' 2>&1)"; fi
+		# The log is read; remove launch-game's host copy so no run leaves /tmp cruft.
+		"$self_dir/shared.sh" launch-game.sh --cleanup "$host" xash3d >/dev/null 2>&1 || true
 		rc=0
 	fi
 	printf '%s\n' "$out" > "$workdir/log.txt"
@@ -97,7 +85,7 @@ bench_launch() {
 	# bench.sh's last stdout line is its CSV row; field 10 (fps_runs) is the
 	# pipe-separated measured samples with warmups already dropped -- exactly
 	# the per-run numeric series the contract wants in stats.txt.
-	line="$(printf '%s\n' "$out" | grep -E "^${host//./\\.},(gl|soft)," | tail -1)"
+	line="$(printf '%s\n' "$out" | grep -E "^[^,]*,(gl|soft)," | tail -1)"
 	samples="$(printf '%s\n' "$line" | awk -F, '{print $10}' | tr '|' '\n' | grep -E '^[0-9.]+$')"
 	if [ -n "$samples" ]; then
 		printf '%s\n' "$samples" > "$workdir/stats.txt"

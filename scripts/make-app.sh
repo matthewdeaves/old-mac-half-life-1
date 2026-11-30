@@ -104,7 +104,7 @@ cat > "$APP/Contents/MacOS/xash3d" <<WRAP
 # NOT under Desktop/Documents/Downloads. That fed a Desktop-rooted path into
 # the write test below, tripping the "macOS privacy protection" dialog for an
 # app that was never actually stored anywhere TCC gates. Measured 2026-09-02
-# on imac-2019/Sequoia via a Desktop alias to a home-folder install.
+# on a 2019 iMac/Sequoia via a Desktop alias to a home-folder install.
 HERE="\$(cd -P "\$(dirname "\$0")" && pwd -P)"
 export XASH3D_BASEDIR="\$(cd -P "\$HERE/../../.." && pwd -P)"
 export DYLD_LIBRARY_PATH="\$HERE"
@@ -243,10 +243,10 @@ if [ "\$(uname -p)" = "powerpc" ] && { [ "\$(sysctl -n hw.cpusubtype 2>/dev/null
 	# vid_16bit cvar defaults on for a detected G3 and the player can turn it
 	# off in the video menu; the archived choice then sticks, which a profile
 	# flag re-applied every launch could never allow. -bpp 16 / -bpp 32 remain
-	# as bench overrides. Measured 2026-08-18 on yosemite, c0a0: 44.6 fps in
+	# as bench overrides. Measured 2026-08-18 on a Panther G3, c0a0: 44.6 fps in
 	# 16-bit, 36.1 in 32-bit, 30.0 for v1.7.2.
 	# r_shadows ON, issue #50: fresh bench-evidence.sh/bench-compare.sh
-	# baseline on yosemite (v1.9.20, 800x600, c0a0, vsync off), 3 VALID rounds
+	# baseline on a Panther G3 (v1.9.20, 800x600, c0a0, vsync off), 3 VALID rounds
 	# each side: off 36.126 fps mean, on 35.415 fps mean, WORSE by 0.71 fps
 	# (noise band 0.184, real). -2.0% off-cap, far clear of the G3 20fps floor.
 	PROFILE="-ref gl -fullscreen -width 800 -height 600 -gldepth16 -glnostencil -bilinear +r_shadows 1 +gl_singlepass 1"
@@ -255,7 +255,7 @@ else
 	# -borderless means SDL fullscreen-desktop, and on 10.7 that leaves the menu
 	# bar in place: the window is the full 1920x1080 at 0,0 but the GL drawable is
 	# 1920x1058, so the top 22 pixels are never painted and show as a white strip.
-	# Measured on mini-intel; -fullscreen gives "real 1920x1080" and no strip.
+	# Measured on a Lion mini; -fullscreen gives "real 1920x1080" and no strip.
 	# PowerPC does NOT have that problem on any OS version it runs, so it takes
 	# the native-resolution path instead of the exclusive-fullscreen quirks this
 	# fleet has a history of.
@@ -282,7 +282,7 @@ else
 		#
 		# ioreg names the actual chip, and unlike system_profiler it works on
 		# Panther too: SPDisplaysDataType is not in "system_profiler
-		# -listDataTypes" on 10.3.9 at all, measured on yosemite, empty output
+		# -listDataTypes" on 10.3.9 at all, measured on a Panther G3, empty output
 		# at exit 0. ATI's Radeon-generation chips are ATY,R<code> or
 		# ATY,RV<code> (RV280 = Radeon 9200, RV351 = 9600/9650, both measured
 		# on this fleet); the Rage 128 (Pro) is ATY,Rage128*, a different
@@ -306,7 +306,7 @@ else
 			if [ "\$(sysctl -n hw.cpusubtype 2>/dev/null)" = "100" ]; then
 				# A G5 provisioned before these pins existed can have BOTH keys
 				# archived at their pre-pin value (0/0), which a seed-if-absent
-				# write never reaches; measured stale on g5-panther, issue #54.
+				# write never reaches; measured stale on a Panther G5, issue #54.
 				# gl_msaa_samples gets the RV280 branch's own FORCE treatment
 				# above, because mainui has no control for it to fight. r_ripple
 				# is different: mainui DOES expose a "Water ripples" checkbox
@@ -356,7 +356,7 @@ else
 		# exclusive. The Video Modes menu then reports the DISPLAY mode, 1920x1080,
 		# next to a picture plainly not being rendered at it. Picking any other
 		# mode and picking 1920x1080 back writes a real video.cfg and it is correct
-		# from then on, which is exactly what was seen on mini-intel.
+		# from then on, which is exactly what was seen on a Lion mini.
 		#
 		# The G4/G5 never hit this because -borderless is SDL fullscreen-desktop,
 		# which is defined to match the desktop and needs no width or height.
@@ -376,7 +376,7 @@ else
 		fi
 		# A discrete GPU with 4 GB or more (ioreg's VRAM,totalMB, 0.15 s, fast
 		# where system_profiler is not) gets model shadows and 4x MSAA. Measured
-		# on imac-2019's Radeon Pro 580X 8 GB at 5120x2880: shadows free, both
+		# on a 2019 iMac's Radeon Pro 580X 8 GB at 5120x2880: shadows free, both
 		# together 233 -> 199 fps, 3.3x the 60 Hz refresh. Apple Silicon reports
 		# no VRAM,totalMB at all, so it stays unchanged until measured (#47's
 		# window-focus bug still makes its bench untrustworthy). MSAA is
@@ -387,17 +387,17 @@ else
 			PROFILE="\$PROFILE +r_shadows 1"
 			MSAA_FORCE=4
 		elif ioreg -l 2>/dev/null | grep -q '"model" = "GMA 950"'; then
-			# GMA 950 (mini-intel/mini-intel2), issue #50: fresh bench-evidence
-			# baseline on mini-intel (v1.9.20, 800x600, c0a0, vsync off), 3
+			# GMA 950 (Lion minis), issue #50: fresh bench-evidence
+			# baseline on a Lion mini (v1.9.20, 800x600, c0a0, vsync off), 3
 			# VALID rounds each side, r_shadows on vs off: 104.34 -> 103.74
 			# mean, WORSE by 0.61 fps (noise band 0.097, real), about -0.58%.
 			# Off-cap headroom alone (100+ fps) is 4x the 25fps floor, so
 			# turned on; no on-cap number taken, same as the G3 decision above.
 			PROFILE="\$PROFILE +r_shadows 1"
 		elif ioreg -l 2>/dev/null | grep -q 'GeForce 9400'; then
-			# GeForce 9400 (mini-sl), issue #50: the "no display, cannot
+			# GeForce 9400 (a Snow Leopard mini), issue #50: the "no display, cannot
 			# produce a valid GL bench" limitation this branch used to cite
-			# (docs/BENCHMARKING.md) is gone - mini-sl now reports a real
+			# (docs/BENCHMARKING.md) is gone - that mini now reports a real
 			# attached display (system_profiler: DP monitor, 1920x1080,
 			# Online: Yes) and bench-evidence.sh returns a hardware
 			# GL_RENDERER ("NVIDIA GeForce 9400 OpenGL Engine"), not the
@@ -417,7 +417,7 @@ else
 		# the G3's Rage 128, ~81% GPU-blocked); nothing in this branch ever
 		# is, so there is nothing to trade for the risk. And the risk is
 		# confirmed real, not theoretical: user-reported 2026-08-31, the
-		# flashlight beam on imac-2019 (AMD Radeon Pro 580X) rendered as a
+		# flashlight beam on a 2019 iMac (AMD Radeon Pro 580X) rendered as a
 		# grid of grey squares instead of a light cone, with gl_singlepass 1.
 		# Setting it to 0 live in-game fixed it completely; toggling
 		# gl_overbright made no difference. The classic two-pass world render

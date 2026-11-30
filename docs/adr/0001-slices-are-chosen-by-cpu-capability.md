@@ -163,13 +163,13 @@ assumed:
 
 | machine | CPU | OS | control | with arm64 |
 |---|---|---|---|---|
-| `yosemite-tiger` | ppc750 | 10.4.11 | `SLICE=ppc750` | `SLICE=ppc750` |
-| `mini-g4` | ppc7450 | 10.4.11 | `SLICE=ppc7400` | `SLICE=ppc7400` |
-| `quicksilver` | ppc7450 | 10.4.11 | `SLICE=ppc7400` | `SLICE=ppc7400` |
-| `g5-desktop` | ppc970 | 10.5.8 | `SLICE=ppc7400` | `SLICE=ppc7400` |
-| `g5-panther` | ppc970 | **10.3.9** | `SLICE=ppc7400` | `SLICE=ppc7400` |
-| `mini-sl` | x86_64 | 10.6.8 | ran | ran |
-| `mini-intel2` | x86_64 | 10.7.5 | ran | ran |
+| G3, Tiger | ppc750 | 10.4.11 | `SLICE=ppc750` | `SLICE=ppc750` |
+| Mac mini G4 | ppc7450 | 10.4.11 | `SLICE=ppc7400` | `SLICE=ppc7400` |
+| Quicksilver G4 | ppc7450 | 10.4.11 | `SLICE=ppc7400` | `SLICE=ppc7400` |
+| G5, Leopard | ppc970 | 10.5.8 | `SLICE=ppc7400` | `SLICE=ppc7400` |
+| G5, Panther | ppc970 | **10.3.9** | `SLICE=ppc7400` | `SLICE=ppc7400` |
+| Snow Leopard mini | x86_64 | 10.6.8 | ran | ran |
+| Lion mini | x86_64 | 10.7.5 | ran | ran |
 
 Grading is identical in every case. Two of those rows carry most of the weight:
 the G3 under Tiger is the exact machine and OS the historical mis-grading fault

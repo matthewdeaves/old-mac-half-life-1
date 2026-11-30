@@ -10,11 +10,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 p = argparse.ArgumentParser()
-p.add_argument('baseline', type=Path)
+p.add_argument('baseline', type=Path, nargs='?')
 p.add_argument('--source', type=Path, default=ROOT / 'vendor/engine-src/ref/gl/gl_warp.c')
 p.add_argument('--sanitize', action='store_true')
 p.add_argument('--emit', type=Path, help='write standalone C for legacy compiler and hardware checks')
 args = p.parse_args()
+if args.baseline is None or not args.baseline.is_file() or not args.source.is_file():
+    print('SKIP: needs a saved baseline gl_warp.c and an engine checkout')
+    raise SystemExit(77)
 
 def functions(path, suffix):
     source = path.read_text()

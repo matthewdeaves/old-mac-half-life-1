@@ -30,7 +30,7 @@ DMG="${1:-}"
 if [ -z "$DMG" ]; then
 	DMG="$(ls -t "$REPO"/dist/Half-Life-OldMac-*.dmg 2>/dev/null | head -1)"
 fi
-[ -n "$DMG" ] && [ -f "$DMG" ] || { echo "no disk image given and none found in dist/" >&2; exit 1; }
+[ -n "$DMG" ] && [ -f "$DMG" ] || { echo "SKIP: needs a built .dmg (none given, none in dist/)" >&2; exit 77; }
 
 MNT="/tmp/hl-artifact-test.$$"
 FAILED=0
@@ -276,7 +276,7 @@ fi
 # ---- README.txt does not contradict the binary -----------------------------
 # The v1.4.x README shipped saying Intel needs 10.7, 32-bit Intel is not
 # covered, and there is no native Apple Silicon slice, after all three had
-# stopped being true. The heredoc in make-dmg.sh is hand-maintained prose, so
+# stopped being true. The heredoc in make-dmg-docs.sh is hand-maintained prose, so
 # the retracted claims are pinned here the way test-repo.py pins them for the
 # apps' shipped strings.
 if [ -f "$MNT/README.txt" ]; then

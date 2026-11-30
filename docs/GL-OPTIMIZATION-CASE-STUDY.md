@@ -9,7 +9,7 @@ numbers below; the shipped record is `docs/port/POWERPC-FINDINGS.md` entry 6.
 ## Context
 
 A measured study of making Half-Life (Xash3D FWGS, GL renderer) render faster on
-the weakest machine in the fleet: **yosemite**, a Power Mac G3, 450 MHz PPC750,
+the weakest machine in the fleet: **the G3**, a Power Mac G3, 450 MHz PPC750,
 **ATI Rage 128** (OpenGL **1.1**, **2 texture units**, 16 MB VRAM), 640 MB RAM,
 Mac OS X **10.3.9** Panther.
 
@@ -22,8 +22,8 @@ Target: **800×600 fullscreen**, map `c0a0`. All numbers come from the demo-free
 
 Panther has no Xcode/gdb here, but `/usr/bin/sample` attaches to a live PID over
 SSH and prints a symbol-level call tree: no kext, no CHUD, no root.
-`scripts/prof-g3.sh` launches the game headless, loads a map, runs a warmup
-`timerefresh` as a trigger, then `sample`s the long flat-out render that follows.
+A script (since deleted, see git history) launched the game headless, loaded a map, ran a warmup
+`timerefresh` as a trigger, then `sample`d the long flat-out render that followed.
 
 `sample` of the live engine, `c0a0`, 800×600 GL, 30 s @ 10 ms, **2789 main-thread
 samples**:
@@ -145,7 +145,7 @@ The same change and the same `gl_singlepass` toggle, measured on every machine a
 
 | machine | GPU / OS | classic (0) | single-pass (1) | gain |
 |---|---|---:|---:|---:|
-| G3 yosemite | Rage 128 · 10.3 | 25.4 | 33.1 | **+30 %** |
+| G3 | Rage 128 · 10.3 | 25.4 | 33.1 | **+30 %** |
 | Intel mini  | GMA 950 · 10.7 | 102.5 | 120.7 | **+18 %** |
 | G4 mini     | Radeon 9200 · 10.4 | 47.5 | 53.5 | **+12 %** |
 | G5 iMac     | Radeon 9600 · 10.5 (windowed) | 86.9 | 95.8 | **+10 %** |
@@ -205,7 +205,7 @@ exactly as in the world path, and still get their lightmap from
 
 | machine | GPU / OS | before | after | gain |
 |---|---|---:|---:|---:|
-| G3 yosemite | Rage 128 · 10.3 | 27.44 | **30.07** | **+9.6 %** |
+| G3 | Rage 128 · 10.3 | 27.44 | **30.07** | **+9.6 %** |
 | G4 mini | Radeon 9200 · 10.4 | 84.94 | **92.99** | **+9.5 %** |
 | G5 | Radeon 9600 · 10.3 | 191.54 | **210.31** | **+9.8 %** |
 | Intel mini | GMA 950 · 10.7 | 119.48 | 121.71 | +1.9 % |

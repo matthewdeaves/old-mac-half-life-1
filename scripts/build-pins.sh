@@ -11,20 +11,9 @@
 #
 # This file is meant to be *sourced*, not executed.
 #
-# HOW THE PORT IS CARRIED
-#
-# Every change this port makes is a commit on the `oldmac` branch of our own fork
-# of the relevant upstream, with a real diff and a commit message explaining the
-# fault it fixes. The build checks out a pin and compiles it. Nothing rewrites a
-# source tree on the way past.
-#
-# It used to work the other way: the drivers cloned upstream and then ran a pile
-# of scripts/patch-*.py over the result. That built the same binaries, but the
-# port was unreadable, the per-driver patch lists silently drifted apart, and
-# there was no way to see what the port actually changed without running it.
-#
-# Each fork below is a real fork of the upstream named beside it, so the whole
-# history is present and `git log upstream/master..oldmac` is exactly our work.
+# Every port change is a commit on the `oldmac` branch of our fork of each
+# upstream; the build checks out a pin and compiles it (docs/adr/0012).
+# `git log upstream/master..oldmac` in a fork is exactly our work.
 
 # Base engine marketing version (what Xash3D FWGS reports as its own version).
 XASH_VERSION="0.21"

@@ -1,57 +1,19 @@
 #!/bin/bash
-# Phase 3a - PowerPC Half-Life (Xash3D FWGS) for Mac OS X 10.4 Tiger (G4).
-# RUN THIS ON AN INTEL LION MINI - either mini-intel or mini-intel2 (identical
-# Macmini2,1 / 10.7.5 / same toolchain). CROSS-compiles the PPC slice on Intel.
-# It runs LOCALLY on that box and does no ssh of its own, so pick-build-host.sh
-# does not apply here - run `scripts/pick-build-host.sh --status` to see which
-# mini is free, then log in there and run this.
-# Targets every AltiVec PowerPC Mac: the Quicksilver (PowerMac3,5 / 7450, 10.4.11),
-# the Mac mini G4 (PowerMac10,1 / 7450, 10.4.11) and, since v1.4.0, the iMac G5
-# (970, 10.5.8). A ppc7400 subtype slice is fine on all three; the G3/Panther build
-# is a separate, generic-ppc script.
+# build-ppc-tiger.sh - PowerPC slice for AltiVec Macs (Power Mac G4, Mac mini G4,
+# iMac G5): ppc7400 subtype, 10.3.9 SDK, min-OS 10.3, output build-tiger/.
+# Run on an Intel Lion mini (cross-compiles the PPC slice; no ssh of its own, so
+# pick-build-host.sh does not apply: `scripts/pick-build-host.sh --status`, log in, run this).
 #
-# DELTA vs the retired 10.5 Leopard build - everything else is identical:
-#   SDK       10.5           -> 10.4u        (frameworks/headers a Tiger box actually has)
-#   min-OS    10.5           -> 10.4         (so dyld doesn't gate it off Tiger)
-#   compiler  gcc/g++-4.2    -> CC gcc-4.2 / CXX g++-4.0  (split toolchain, the Tiger crux):
-#     * C++  MUST be g++-4.0: the 10.4u SDK ships the 4.0 libstdc++, and g++-4.2 -isysroot 10.4u
-#            can't find its C++ headers; the retired driver flagged exactly this.
-#     * C    MUST stay gcc-4.2: the engine's bundled 3rdparty/libbacktrace (always linked) uses
-#            __builtin_bswap32/64, which only became compiler builtins in gcc-4.3. Apple's gcc-4.2
-#            backported them; gcc-4.0 has NOT, so a 4.0 C build fails to link libxash with
-#            "Undefined symbols: ___builtin_bswap32". gcc-4.2 compiles C fine against the 10.4u SDK.
-#     Mixing is safe: C and C++ share the ppc-darwin C ABI; only C++ pulls libstdc++.
-#     C99/C++98 shims carry over unchanged.
-#   SDL       min-10.5       -> min-10.4     (our panther-sdl2 branch, SDL 2.0.3, targets 10.3/10.4).
-#     NOTE: leopard-sdl2 (2.0.6) is IMPOSSIBLE here - this ppc7400 slice runs on BOTH the G4
-#     (10.4) and the G5 (10.5), and 2.0.6 links 10.5-only AudioQueue. The link
-#     failure is measured; the mechanism is NOT what this comment used to say.
-#     AudioQueue arrives in 2.0.5 (upstream 0265d3af9b) and AudioQueue.h is absent
-#     from MacOSX10.4u.sdk. TIS and objc fast-enumeration are already in 2.0.3,
-#     which we ship: panther-sdl2 gates them on MAC_OS_X_VERSION_10_5 and
-#     leopard-sdl2 does not. See docs/adr/0004.
-#     that don't exist on 10.4 (proven: the engine link fails "Undefined symbols" on the 10.4u
-#     SDK). panther-sdl2's older AudioUnit/KeyboardLayout paths are the only SDL that runs on
-#     10.4. Since v1.4.0 the G5 loads THIS slice too: the ppc970/leopard-sdl2 slice was
-#     dropped (6% slower on the G5, and it locked a G5 out of 10.3/10.4). See
-#     docs/adr/0001-slices-are-chosen-by-cpu-capability.md.
-#   waf out   build/         -> build-tiger/ (keep the known-good Leopard artifacts intact)
-#   prefixes  *-ppc          -> *-ppc-tiger  (parallel staging; nothing clobbers Leopard)
-#
-# WHERE THE SOURCE COMES FROM
-# Every fix this port makes is a commit on the `oldmac` branch of our own fork of
-# the relevant upstream: the engine (with the menu, miniutl and libbacktrace as its
-# submodules), the game dylibs, and SDL. scripts/build-pins.sh names the exact
-# commit for each, scripts/fetch-sources.sh checks them out, and this script
-# compiles what it finds. Nothing rewrites a source file on the way past. The
-# toolchain shims that are NOT source fixes (the compat-include headers and the
-# C++11 force-include below) stay here, because they belong to this SDK, not to
-# the engine.
+# Source: every fix is a commit on the `oldmac` branch of our forks, pinned in
+# scripts/build-pins.sh and checked out by scripts/fetch-sources.sh. This script
+# compiles what it finds and rewrites no source. Shims that belong to the SDK
+# (compat-include headers, the C++11 force-include) stay here.
+# Why: docs/adr/0001, 0004; history: git log of this file.
 set -euo pipefail
 
 # --- toolchain / SDK ---------------------------------------------------------
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer  # for git etc.
-# oldmac: overridable so a host without /Developer/SDKs can build. imac-2019
+# oldmac: overridable so a host without /Developer/SDKs can build. a 2019 iMac
 # is macOS 15 with a sealed system volume, where that path can never exist;
 # its real SDKs live at ~/SDKs/*.sdk. Default unchanged, so the Lion minis
 # behave exactly as before. Issue #22.
@@ -96,54 +58,7 @@ CXXINC="-isystem $SDK/usr/include/c++/4.0.0/powerpc-apple-darwin7"
 # passes, because those all look at the OUTPUT. Refuse to start instead.
 . "$ROOT/scripts/build-pins.sh"
 
-# fetch-sources.sh prefers a modern git under ~/local where one exists, because
-# Lion's own git is Xcode 4's 1.7. Read the trees back with the same one.
-PINGIT=git
-for cand in "$HOME/local/bin/git" /usr/local/bin/git /opt/homebrew/bin/git; do
-	[ -x "$cand" ] && { PINGIT="$cand"; break; }
-done
-
-# check_pin <label> <directory> <expected-commit>. git 1.7 has no `git -C`.
-check_pin() {
-	local have=""
-	if [ ! -d "$2/.git" ]; then
-		echo "!! $1: no source tree at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
-
-# check_sub <label> <directory> <expected-commit>. The menu, miniutl and
-# libbacktrace are submodules of the engine, and a superproject can record the
-# wrong commit for one while .gitmodules names the right fork. That happened, and
-# it silently built unported source, so check the commit rather than trusting that
-# `git submodule update` ran.
-check_sub() {
-	local have=""
-	if [ ! -e "$2/.git" ]; then
-		echo "!! $1: submodule missing at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
+. "$ROOT/scripts/pin-check.sh"
 
 echo "==> pre-flight: source trees at their pins"
 if [ -n "${ENGINE_OVERRIDE:-}" ]; then
@@ -360,7 +275,7 @@ echo "    re-stamped tiger exec+dylibs -> $(lipo -info "$APP/xash3d" | sed 's/.*
 # Retail content is a convenience for playing this slice on a bench box, not a
 # build input: make-universal.sh takes the code out of $APP and ships no
 # content. A mini that has lost ~/hl-assets must not fail the release build
-# over it (measured on mini-intel 2026-09-07).
+# over it (measured on a Lion mini 2026-09-07).
 if [ -d "$ASSETS" ]; then
 	cp -R "$ASSETS"/. "$APP/valve/"
 else
@@ -391,4 +306,4 @@ fi
 
 echo "==> done. Tiger ppc build at $APP"
 echo "    Arch check: file '$APP'/xash3d   (expect Mach-O ... ppc)"
-echo "    Targets: Quicksilver + Mac mini G4 (both 10.4.11)."
+echo "    Targets: Power Mac G4 + Mac mini G4 (both 10.4.11)."

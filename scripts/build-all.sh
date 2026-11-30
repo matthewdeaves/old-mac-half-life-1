@@ -41,19 +41,24 @@ mkdir -p "$LOGDIR"
 # ~/oldmac on a build mini is a hand-managed tree, not a clone. Nothing pulls, so
 # it drifts from the repo silently and every driver still reports ok.
 #
-# Measured on 2026-08-05: mini-intel had FIVE stale drivers and had just produced
+# Measured on 2026-08-05: a Lion mini had FIVE stale drivers and had just produced
 # a full universal build with a build-lion.sh that never cleared its destdir, a
 # make-universal.sh that swallowed an install_name_tool failure, and both PowerPC
 # drivers writing BUILD-STAMP from the pin rather than from the tree, so the stamp
-# that exists to catch a stale build was itself stale. mini-intel2 was missing
+# that exists to catch a stale build was itself stale. another Lion mini was missing
 # build-all.sh and fetch-sources.sh outright. Which host the picker handed out
 # decided which build you got.
 #
 # There is no git on these boxes, so the check is a checksum manifest carried in
 # the repo. tests/test-repo.py asserts the manifest matches the files, so it
-# cannot go stale unnoticed: edit a driver without running --update-manifest and
+# cannot go stale unnoticed: edit a driver without running sync-build-host.sh --refresh-manifest and
 # the repo tests fail.
 MANIFEST="$ROOT/scripts/driver-manifest.md5"
+
+# Runs on the hosts (BSD md5) and on u26 (md5sum). Twin: local_md5 in sync-build-host.sh.
+md5_of() {
+	md5 -q "$1" 2>/dev/null || md5sum "$1" 2>/dev/null | cut -d' ' -f1
+}
 
 manifest_check() {
 	local bad=0 sum name have
@@ -64,7 +69,7 @@ manifest_check() {
 			echo "!! scripts/$name is MISSING on this host" >&2
 			bad=1; continue
 		fi
-		have=$( md5 -q "$ROOT/scripts/$name" 2>/dev/null || md5sum "$ROOT/scripts/$name" 2>/dev/null | cut -d' ' -f1 )
+		have=$( md5_of "$ROOT/scripts/$name" )
 		if [ "$have" != "$sum" ]; then
 			echo "!! scripts/$name differs from the repo's version" >&2
 			bad=1
@@ -72,27 +77,6 @@ manifest_check() {
 	done < "$MANIFEST"
 	return $bad
 }
-
-if [ "${1:-}" = "--update-manifest" ]; then
-	# Everything a mini RUNS is listed, not only what build-all.sh calls
-	# directly: a stale build-installer.sh or patch script produces the same
-	# irreproducible build the manifest exists to refuse, it just does it one
-	# step later. The 2026-08-05 incident was five stale drivers; the gap this
-	# closes is the drivers the old list left unchecked.
-	: > "$MANIFEST"
-	for f in build-all.sh build-pins.sh fetch-sources.sh build-lion.sh \
-	         build-ppc-tiger.sh build-ppc-panther.sh make-universal.sh make-app.sh \
-	         build-installer.sh build-sysreport.sh build-mod.sh fuse-mod-arm64.sh \
-	         arm64-stamp.sh \
-	         patch-hlsdk-mod-bugs.py patch-hlsdk-mod-gcc4.py \
-	         patch-hlsdk-ppc-darwin.py patch-hlsdk-shared-clientbugs.py \
-	         patch-hlsdk-xcompile-ppc.py; do
-		sum=$( md5 -q "$ROOT/scripts/$f" 2>/dev/null || md5sum "$ROOT/scripts/$f" | cut -d' ' -f1 )
-		printf '%s  %s\n' "$sum" "$f" >> "$MANIFEST"
-	done
-	echo "wrote $MANIFEST"
-	exit 0
-fi
 
 if ! manifest_check; then
 	echo "" >&2

@@ -18,6 +18,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--source', type=Path, default=ROOT / 'installer/OMArchive.m')
 parser.add_argument('--fixtures', type=Path, help='emit ZIPs and expected exit codes for legacy hardware')
 args = parser.parse_args()
+if not args.fixtures and (os.uname().sysname != 'Darwin' or not args.source.is_file()):
+    print('SKIP: needs macOS and installer/OMArchive.m')
+    raise SystemExit(77)
 
 def archive(method=zipfile.ZIP_DEFLATED, payload=b'game "Test"\n'):
     stream = io.BytesIO()

@@ -19,6 +19,34 @@ jobs:
           python-version: "3.x"
       - name: Repo invariants
         run: python3 tests/test-repo.py -v
+      - name: lock-check verdicts
+        run: tests/test-lock-check.sh
+      - name: host selection
+        run: tests/test-host-selection.sh
+      - name: pin check
+        run: tests/test-pin-check.sh
+      - name: vm frame check
+        run: tests/test-vm-frame-check.sh
+      - name: make-dmg docs
+        run: tests/test-make-dmg-docs.sh
+      - name: make-dmg flow
+        run: tests/test-make-dmg-flow.sh
+      - name: Tests that need a host, an image or a checkout
+        # Each prints SKIP and exits 77 when its input is missing; any other
+        # non-zero exit fails the job.
+        run: |
+          fail=0
+          for t in tests/test-artifact.sh tests/test-mod-dylibs.sh tests/test-frame.sh \
+                   tests/test-flashlight.py tests/test-ripples.py tests/test-zip.py; do
+            case "$t" in *.py) cmd="python3 $t" ;; *) cmd="bash $t" ;; esac
+            rc=0; $cmd || rc=$?
+            case "$rc" in
+              0)  echo "ok      $t" ;;
+              77) echo "skipped $t (reason above)" ;;
+              *)  echo "FAIL    $t exit $rc"; fail=1 ;;
+            esac
+          done
+          exit $fail
 
   shell-syntax:
     # The build drivers cannot be executed here (no PowerPC toolchain, no fleet),

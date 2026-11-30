@@ -35,7 +35,7 @@ paths:
   `docs/CORE-FACTS.md`, issues #8, #9, #10
 - **Never copy `opengl.cfg`, `config.cfg` or `video.cfg` between machines.** They
   are generated per machine and the wrong renderer settings then stick forever.
-  Story: `docs/CORE-FACTS.md` (`quad-tiger`, 2026-08-28).
+  Story: `docs/CORE-FACTS.md` (quad G5, 2026-08-28).
 - **Benchmarks run vsync OFF, players run it ON**, so `results.csv` is cost, not
   experience. `docs/BENCHMARKING.md`
 - **The Linux dedicated server is a UDP amplifier**: per-source-address firewall

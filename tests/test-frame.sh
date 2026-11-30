@@ -22,7 +22,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOST="${1:?usage: tests/test-frame.sh HOST [map]}"
+[ -n "${1:-}" ] || { echo "SKIP: needs a deployed fleet host; usage: tests/test-frame.sh HOST [map]" >&2; exit 77; }
+HOST="$1"
 MAP="${2:-crossfire}"
 
 # Claim the machine. The guard names the host rather than testing that the
@@ -39,9 +40,9 @@ SCP="scp -o ConnectTimeout=8 -o BatchMode=yes"
 # The tilde is deliberate and must stay unexpanded HERE. This path is only ever
 # used on the far side of ssh (line 44) and scp (line 59), so the REMOTE shell
 # expands it. shellcheck's SC2088 fix, $HOME, would substitute this Mac's home
-# and send /Users/matt to machines whose home is /Users/mini, /Users/imacg5 or
-# /Users/g5quad, where nothing would be found and the test would report the
-# engine wrote no screenshot.
+# and send this box's home path to machines whose home is a different directory,
+# where nothing would be found and the test would report the engine wrote no
+# screenshot.
 # shellcheck disable=SC2088
 SHOTS='/Applications/Half-Life/valve/scrshots'
 SHOTNAME="hlframe-$(date +%s)-$$.png"

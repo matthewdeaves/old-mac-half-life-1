@@ -3,8 +3,8 @@
 Which machine builds, which only benches, how the two Intel minis and the three G5s differ,
 and the toolchain traps on the Lion build minis. This page holds the stories behind the
 one-line rules in `.claude/rules/legacy-mac-hardware.md`. It does not repeat the machine
-tables: aliases, CPUs, GPUs and OS levels are in `docs/BENCHMARKING.md` ("Machines (SSH
-aliases)"), the fleet matrix is in `README.md`, and partition switching and onboarding are
+tables: machine classes, CPUs, GPUs and OS levels are in `docs/BENCHMARKING.md` ("Machines (machine
+classes)"), the fleet matrix is in `README.md`, and partition switching and onboarding are
 in `docs/FLEET-ONBOARDING.md`.
 
 ## Roles
@@ -13,11 +13,11 @@ Legacy PowerPC and Intel build drivers run on the Intel minis; PowerPC machines 
 
 ## The two Intel build minis are not one class
 
-`mini-intel` (wifi) and `mini-intel2` (wired, server room, wifi disabled) are both
+The wifi mini and the wired mini (server room, wifi disabled) are both
 `hw.model` Macmini2,1 on 10.7.5 with the same toolchain and a GMA 950, which is exactly why
 this was once written down wrong: nothing but the CPU separates them. Measured on the
-machines 2026-08-23: `mini-intel` is a Core 2 T7600 at 2.33 GHz, 4 GB, 4 MB L2;
-`mini-intel2` is a T5600 at 1.83 GHz, 2 GB, 2 MB L2. That is 27% apart on clock alone.
+machines 2026-08-23: the wifi one is a Core 2 T7600 at 2.33 GHz, 4 GB, 4 MB L2;
+the wired one is a T5600 at 1.83 GHz, 2 GB, 2 MB L2. That is 27% apart on clock alone.
 They are interchangeable for BUILDING and not for benching, so a measurement must never
 pool them into one "Intel" class.
 
@@ -27,11 +27,10 @@ hand-started builds count.
 
 ## Three separate G5s
 
-`imac-g5` is the iMac G5 (10.5.8). `g5-panther`, `g5-tiger` and `g5-desktop` are partitions
-of the **dual** PowerMac G5; `g5-desktop` is the Leopard partition, hostname `g5-leopard`.
-`quad-leopard` and `quad-tiger` are partitions of the **QUAD** PowerMac G5, whose user is
-`g5quad`. Read the alias, not the word "G5", and never assume "the quad" means whichever G5
-you last touched.
+The iMac G5 (10.5.8), the **dual** PowerMac G5 (Panther, Tiger and Leopard
+partitions) and the **QUAD** PowerMac G5 (Tiger and Leopard partitions) are three
+machines. Read the alias in the private fleet table, not the word "G5", and never
+assume "the quad" means whichever G5 you last touched.
 
 On 2026-08-21 a whole round of "deploy to the quad" and "quit the game on the quad" went to
 the dual G5 instead, because this list then named only two G5s. The quad kept running an old
@@ -41,7 +40,7 @@ grep it before touching a machine by nickname.
 
 ## Multi-boot from one IP
 
-The G3 (`yosemite`, `yosemite-tiger`), the dual G5 and the quad G5 each boot one OS at a
+The G3, the dual G5 and the quad G5 each boot one OS at a
 time from one IP. Each partition needs its own alias with `HostKeyAlias` and
 `CheckHostIP no`, and the booted one mounts its neighbours under `/Volumes`. An alias for a
 partition that is not booted simply fails to connect, which looks exactly like the machine

@@ -5,20 +5,22 @@
 # usage: scripts/vm-frame-check.sh [readiness-timeout-seconds] [out.png]
 set -eu
 SECS="${1:-120}"
-OUT="${2:-/tmp/qemu-tiger3d-frame.png}"
-HOST=qemu-tiger3d
+OUT="${2:-/tmp/vm-frame.png}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
+HOST="$(scripts/shared.sh fleet-hosts.sh --role vm | head -1)"
+[ -n "$HOST" ] || { echo 'vm-frame-check: the fleet table lists no vm host' >&2; exit 2; }
+vmssh() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$@"; }
 if [ "${RETRO_BENCH_LOCK:-}" != "$HOST" ]; then
     exec scripts/shared.sh pick-bench-host.sh --run "$HOST" vm-frame-check -- "$0" "$@"
 fi
 case "$SECS" in ''|*[!0-9]*|0) echo 'timeout must be positive' >&2; exit 2;; esac
-ssh "$HOST" ': > /Applications/Half-Life/last-run.log'
+vmssh "$HOST" ': > /Applications/Half-Life/last-run.log'
 # build-host#147: the game starts through the shared launch guard, which
 # refuses if any game already runs on the guest, holds one ssh session open
 # for the engine's life and arms a watchdog. The on-guest script forwards TERM
 # to the engine and removes the cfg it wrote.
-ssh "$HOST" 'cat > /tmp/hl-vmshot.sh' <<'REMOTE'
+vmssh "$HOST" 'cat > /tmp/hl-vmshot.sh' <<'REMOTE'
 set -e
 cd /Applications/Half-Life
 [ ! -e valve/vmshot.cfg ] || { echo "vmshot.cfg already exists" >&2; exit 2; }
@@ -42,11 +44,11 @@ LG="$(scripts/shared.sh launch-game.sh "$HOST" xash3d --max-secs 900 -- /bin/bas
 SESSION_PID="$(printf '%s\n' "$LG" | sed -n 's/^PID \([0-9][0-9]*\)$/\1/p')"
 [ -n "$SESSION_PID" ] || { echo "[vm-frame-check] no pid from launch-game.sh: $LG" >&2; exit 2; }
 trap 'scripts/shared.sh launch-game.sh --stop "$HOST" "$SESSION_PID" >/dev/null 2>&1' INT TERM
-guest_alive() { ssh -o ConnectTimeout=15 "$HOST" "kill -0 $SESSION_PID" >/dev/null 2>&1; }
+guest_alive() { vmssh "$HOST" "kill -0 $SESSION_PID" >/dev/null 2>&1; }
 captured=0
 i=0
 while [ "$i" -lt "$SECS" ] && guest_alive; do
-    if ssh "$HOST" 'grep -q VM_CAPTURE_READY /Applications/Half-Life/last-run.log'; then
+    if vmssh "$HOST" 'grep -q VM_CAPTURE_READY /Applications/Half-Life/last-run.log'; then
         scripts/shared.sh qemu-vm.sh screendump "$OUT"
         captured=1
         break

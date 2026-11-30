@@ -34,7 +34,7 @@ hardware, not just that it links.
 This is scoped to that one machine and to launch QA. It does not change ADR
 0006: nothing shipped in the DMG changes, and the player's retail data is
 still never touched, merged, or redistributed by anything this repo builds.
-`imac-2019` was already covered before this ADR - it has run the fleet's own
+The 2019 iMac was already covered before this ADR - it has run the fleet's own
 deploy/smoke scripts like any other bench host since it joined.
 
 ## Consequences

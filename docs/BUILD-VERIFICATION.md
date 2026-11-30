@@ -44,7 +44,7 @@ Mod dylibs, the Mods app and System Report carry `ppc i386 x86_64 arm64`.
 
 ## A regression test nobody has watched FAIL is not known to work (issue #21)
 
-Measured 2026-08-28. `scripts/test-text-input.sh` was written to catch issue #18
+Measured 2026-08-28. `tests/test-text-input.sh` was written to catch issue #18
 and could not: it typed into `ServerBrowser`'s `addressField`, which has no
 `LinkCvar`, and #18 comes from `CMenuField::UpdateEditable()` replacing the buffer
 from a cvar, so a field with no cvar behind it is immune by construction. The

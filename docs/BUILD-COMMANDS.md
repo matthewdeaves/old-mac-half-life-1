@@ -4,12 +4,12 @@ The command reference below covers legacy and local arm64 builds.
 Scoped reminders are in `.claude/rules/build-commands.md`. This page holds the stories and
 measured facts behind them: how the shared scripts changed under the pin, when
 to release a build-host lock, why a `;` group hides a failed step, and how
-`make-dmg.sh` can stage from `imac-2019`. Read a section, not the file.
+`make-dmg.sh` can stage from the 2019 iMac. Read a section, not the file.
 
 ## Sections
 
 - Shared fleet scripts and the pin
-- Staging make-dmg.sh from imac-2019
+- Staging make-dmg.sh from the 2019 iMac
 - Build-host lock timing
 - Chained steps report the last status
 - Changing pinned engine, menu or game code
@@ -33,22 +33,22 @@ the read-only pin cache, not this repo, once wrapped. Harmless (nothing
 checks that field for validity) and not worked around; `BENCH_ARTEFACT`'s
 hash check is the real provenance guarantee.
 
-## Staging make-dmg.sh from imac-2019
+## Staging make-dmg.sh from the 2019 iMac
 
-`make-dmg.sh` can stage from `imac-2019` instead of this workstation, with no
+`make-dmg.sh` can stage from the 2019 iMac instead of this workstation, with no
 script change. It fetches the built app from `SRC_HOST`, stages (icons,
 ad-hoc signing, `lipo -archs` on the mod dylibs and system report bundle),
 then ships the staged image to `DMG_HOST` for `hdiutil` - two legs that both
 cross whatever link the invoking box has. Nothing in the script hardcodes the
 workstation as that box: `REPO_ROOT` is derived from the script's own
-location, `SRC_HOST`/`DMG_HOST` are just hostnames. `imac-2019` has the same
+location, `SRC_HOST`/`DMG_HOST` are just hostnames. The 2019 iMac has the same
 `lipo`/`codesign`/`sips`/`iconutil` this needs and sits on the same fleet LAN
 as every mini and Tiger box, so invoking it there instead removes the
 workstation as a relay hop for the ~115 MB image. Verified end-to-end
 2026-09-04: synced `scripts/*.sh` + `configs/` there (its `~/oldmac` is a
 hand-managed tree, same as a mini's - no git, so a run from there stamps the
 build id `git:unknown+dirty` instead of a real commit hash; harmless, just
-missing that one provenance line), ran `SRC_HOST=mini-intel DMG_HOST=mini-g4
+missing that one provenance line), ran `SRC_HOST=<lion mini> DMG_HOST=<tiger G4>
 scripts/make-dmg.sh <label>` there directly, got a byte-verified DMG back.
 `issue #32`.
 
@@ -60,16 +60,16 @@ refuses to pull from one another session holds, for a good reason: `~/oldmac`
 there is one tree shared by every repo. Releasing at "build done" opens a window
 for another repo to claim the machine, and then the DMG cannot be cut from it.
 
-Measured 2026-08-28, twice in one afternoon. Released `mini-intel` on completion;
+Measured 2026-08-28, twice in one afternoon. Released the Lion mini on completion;
 `alephone` claimed it for a PowerPC build seconds later. Rebuilt on
-`mini-intel2` instead, released that; `quakespasm` claimed it for a smoke run.
+the other Lion mini instead, released that; `quakespasm` claimed it for a smoke run.
 Both refusals were correct. Also note `--acquire` with no host picks ANY free
 mini, so acquiring after the fact can hand you the machine your build is not on:
 name the host explicitly when a specific one holds your artifacts.
 
 **Then RELEASE it, the moment the fetch is done.** The rule above says when it
 is safe to let go, not that letting go is optional. Same afternoon, having
-learned the first half: held `mini-intel2` correctly through the DMG fetch and
+learned the first half: held the second Lion mini correctly through the DMG fetch and
 then never released it at all, leaving it locked and idle for 77 minutes with
 two other repos waiting, until the manager asked whether it was still live work.
 Too early and too late are the same mistake with the sign flipped. The fetch
@@ -134,7 +134,7 @@ scripts/push-mod-arm64.sh $HOST
 
 scripts/build-server-x86_64.sh                 # Linux server, adr/0013
 scripts/build-server-linux.sh --arch aarch64
-scripts/make-dmg.sh [version-label]            # hdiutil step: Tiger G4 ONLY
+DMG_HOST=<Tiger G4 alias> scripts/make-dmg.sh [version-label]   # hdiutil step: Tiger G4 ONLY
 scripts/pick-bench-host.sh --status
 scripts/deploy-dmg.sh HOST [version]
 scripts/smoke-dmg.sh HOST                      # smoke/bench flow: docs/BENCHMARKING.md

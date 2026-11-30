@@ -28,7 +28,6 @@ History lookup uses a ticket or date in the active ledger, then `docs/archive/`.
 - [RELEASE.md](RELEASE.md): Release inputs
 - [SHIPPED-LAYOUT.md](SHIPPED-LAYOUT.md): Shipped layout: where everything sits and why it cannot move
 - [TESTS.md](TESTS.md): Test entry points
-- [TICKETS.md](TICKETS.md): Ticket references
 - [VM-TIGER.md](VM-TIGER.md): Tiger QEMU capture
 - [WORKING-METHOD.md](WORKING-METHOD.md): Working method: the refutation pass
 - [adr/0001-slices-are-chosen-by-cpu-capability.md](adr/0001-slices-are-chosen-by-cpu-capability.md): 1. Slices are chosen by CPU capability, not by OS version

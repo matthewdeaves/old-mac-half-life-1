@@ -79,6 +79,6 @@ The fixture found one defect in the gate itself. `set -e` with `pipefail` meant 
 printed, then nothing, no summary and no remedy. The lookup now returns empty for
 a missing file instead.
 
-Real state on 2026-08-22, before any of this shipped: all 25 mods on mini-intel2
+Real state on 2026-08-22, before any of this shipped: all 25 mods on the 1.83 GHz Intel mini
 had matching commits, so the gate passes the current release state rather than
 refusing it.

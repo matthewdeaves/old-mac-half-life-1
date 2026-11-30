@@ -23,7 +23,7 @@ formats, new tools cannot write old ones, and that decides where each step runs:
   win on `PATH` (`scripts/make-universal.sh`; `docs/MODS.md`, "Things that bite
   on these machines").
 
-Two Intel minis exist, `mini-intel` and `mini-intel2`, the same Macmini2,1 on
+Two Intel minis exist, a 2.33 GHz one and a 1.83 GHz one, the same Macmini2,1 on
 10.7.5 with the same toolchain, and several repositories and agents may want one
 at once.
 
@@ -55,7 +55,7 @@ How each step is wired:
   and is the supported way to do a full build.
 - `scripts/make-dmg.sh` runs on the orchestration box, pulls the built bundle from
   whichever mini holds it (`:61-74`), and ships the staged contents to a Tiger
-  host, first reachable of `mini-g4` then `quicksilver` (`:76-83`), which runs
+  host, first reachable of the Mac mini G4 then the Quicksilver G4 (`:76-83`), which runs
   `hdiutil create -format UDZO` (`:472-475`).
 - Which mini is free is asked, not assumed: `scripts/pick-build-host.sh`
   (`--status`, `--acquire LABEL`, `--release HOST`). The claim is a lock directory

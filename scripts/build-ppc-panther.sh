@@ -1,42 +1,20 @@
 #!/bin/bash
-# Phase 3b - PowerPC Half-Life (Xash3D FWGS) for Mac OS X 10.3 Panther (G3).
-# RUN THIS ON AN INTEL LION MINI - either mini-intel or mini-intel2 (identical
-# Macmini2,1 / 10.7.5 / same toolchain). CROSS-compiles the PPC slice on Intel.
-# It runs LOCALLY on that box and does no ssh of its own, so pick-build-host.sh
-# does not apply here - run `scripts/pick-build-host.sh --status` to see which
-# mini is free, then log in there and run this.
-# Targets the G3 "yosemite" (Power Mac G3, ppc750, 10.3.9). The 750 has NO AltiVec, so
-# this build is generic -arch ppc with AltiVec DISABLED (a plain ppc slice that also loads
-# on any G4/G5). The G4 Tiger build (build-ppc-tiger.sh) keeps AltiVec/ppc7400.
+# build-ppc-panther.sh - generic PowerPC slice for the AltiVec-less G3 (ppc750,
+# 10.3.9): same as build-ppc-tiger.sh but AltiVec off, executable re-stamped to
+# ppc750, output build-panther/.
+# Run on an Intel Lion mini (cross-compiles the PPC slice; no ssh of its own, so
+# pick-build-host.sh does not apply: `scripts/pick-build-host.sh --status`, log in, run this).
 #
-# DELTA vs build-ppc-tiger.sh (the 10.4 Tiger build) - otherwise identical:
-#   SDK       10.4u          -> 10.3.9        (oldest SDK on the box; a Panther G3 has these frameworks)
-#   min-OS    10.4           -> 10.3          (so dyld doesn't gate it off Panther)
-#   AltiVec   on (ppc7400)   -> off: ARCHFLAGS omit -faltivec, since the ppc750 G3 has no
-#                              AltiVec unit and those instructions would SIGILL on it.
-#                              This drops the engine's 465 -maltivec compiles and yields a generic
-#                              'ppc' subtype that the kernel will actually load on a 750.
-#   SDL       min-10.4       -> min-10.3      (panther-sdl2 rebuilt for 10.3. The 10.3.9 SDK has no
-#                                             NSApplicationSupportDirectory, a 10.4 enum, and the
-#                                             cross-SDK version guards and the 10.4-only display
-#                                             name lookup bite here too. All of that is carried on
-#                                             our own panther-sdl2 branch.)
-#   waf out   build-tiger    -> build-panther (keep Tiger/Leopard artifacts intact)
-#   prefixes  *-tiger        -> *-panther
-#   compiler  gcc-4.0/g++-4.0 (unchanged: the 10.3.9 /usr/include stubs #include_next gcc-4.0's
-#                              builtins, same as 10.4u; libbacktrace bswap fallback still applies).
-#
-# WHERE THE SOURCE COMES FROM
-# Every fix this port makes is a commit on the `oldmac` branch of our own fork of
-# the relevant upstream: the engine (with the menu, miniutl and libbacktrace as its
-# submodules), the game dylibs, and SDL. scripts/build-pins.sh names the exact
-# commit for each, scripts/fetch-sources.sh checks them out, and this script
-# compiles what it finds. Nothing rewrites a source file on the way past.
+# Source: every fix is a commit on the `oldmac` branch of our forks, pinned in
+# scripts/build-pins.sh and checked out by scripts/fetch-sources.sh. This script
+# compiles what it finds and rewrites no source. Shims that belong to the SDK
+# (compat-include headers, the C++11 force-include) stay here.
+# Why: docs/adr/0001, 0004; history: git log of this file.
 set -euo pipefail
 
 # --- toolchain / SDK ---------------------------------------------------------
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer  # for git etc.
-# oldmac: overridable so a host without /Developer/SDKs can build. imac-2019
+# oldmac: overridable so a host without /Developer/SDKs can build. a 2019 iMac
 # is macOS 15 with a sealed system volume, where that path can never exist;
 # its real SDKs live at ~/SDKs/*.sdk. Default unchanged, so the Lion minis
 # behave exactly as before. Issue #22.
@@ -54,7 +32,7 @@ export CC="${OLDMAC_PPC_CC:-gcc-4.0}" CXX="${OLDMAC_PPC_CXX:-g++-4.0}"
 # and C++ with no Objective-C.
 #
 # On the Lion minis one compiler covers everything and this default keeps their
-# behaviour byte-identical. It exists for imac-2019, where the GCC14 cross
+# behaviour byte-identical. It exists for a 2019 iMac, where the GCC14 cross
 # toolchains are built per-language: ~/gcc14-ppc is c,c++ and cannot compile a
 # .m, ~/gcc14-ppc-objc is c,objc and cannot compile a .cpp. So SDL takes the
 # objc one, the engine takes the c++ one, and their objects link together.
@@ -111,7 +89,7 @@ WAFOUT=build-panther
 # build, then re-stamp the finished EXECUTABLE's cpusubtype to POWERPC_750 (9) in step 4 so a
 # 750 host finds an EXACT match. Why: Panther's lax 2003 dyld accepts a ppc(ALL) slice, but
 # Tiger/Leopard's kernel MIS-GRADES a fat of [ppc ALL, ppc7400, ppc970] on a 750 host and
-# refuses to exec it (proven on the G3-Tiger: the thinned ppc slice runs; the ALL-in-fat does
+# refuses to exec it (proven on a G3 booted into Tiger: the thinned ppc slice runs; the ALL-in-fat does
 # not; a ppc750-stamped fat does). Only the exec needs the exact subtype - the engine dylibs
 # stay ALL and dlopen grades them fine on a 750 host (also proven).
 # perf-ppc: -fno-math-errno drops errno bookkeeping around libm calls, none of
@@ -151,54 +129,7 @@ CXXINC="-isystem $SDK/usr/include/c++/4.0.0/powerpc-apple-darwin7"
 # passes, because those all look at the OUTPUT. Refuse to start instead.
 . "$ROOT/scripts/build-pins.sh"
 
-# fetch-sources.sh prefers a modern git under ~/local where one exists, because
-# Lion's own git is Xcode 4's 1.7. Read the trees back with the same one.
-PINGIT=git
-for cand in "$HOME/local/bin/git" /usr/local/bin/git /opt/homebrew/bin/git; do
-	[ -x "$cand" ] && { PINGIT="$cand"; break; }
-done
-
-# check_pin <label> <directory> <expected-commit>. git 1.7 has no `git -C`.
-check_pin() {
-	local have=""
-	if [ ! -d "$2/.git" ]; then
-		echo "!! $1: no source tree at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
-
-# check_sub <label> <directory> <expected-commit>. The menu, miniutl and
-# libbacktrace are submodules of the engine, and a superproject can record the
-# wrong commit for one while .gitmodules names the right fork. That happened, and
-# it silently built unported source, so check the commit rather than trusting that
-# `git submodule update` ran.
-check_sub() {
-	local have=""
-	if [ ! -e "$2/.git" ]; then
-		echo "!! $1: submodule missing at $2" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	have="$( cd "$2" && "$PINGIT" rev-parse HEAD 2>/dev/null || true )"
-	if [ "$have" != "$3" ]; then
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		echo "   run: scripts/fetch-sources.sh" >&2
-		exit 1
-	fi
-	echo "    ok  $1 $(short "$3")"
-}
+. "$ROOT/scripts/pin-check.sh"
 
 echo "==> pre-flight: source trees at their pins"
 if [ -n "${ENGINE_OVERRIDE:-}" ]; then
@@ -285,7 +216,7 @@ if [ ! -x "$SDLPREFIX/bin/sdl2-config" ] || \
 	  # #include_next and dies with "limits.h: No such file or directory" at
 	  # its line 210, which reads like a broken toolchain and is not. On Lion it
 	  # passed anyway, because that host has a real /usr/include to fall into.
-	  # On imac-2019 the system volume is sealed and there is nothing to fall
+	  # On a 2019 iMac the system volume is sealed and there is nothing to fall
 	  # into, so the same command fails. Measured both ways on the box, issue
 	  # #22: identical g++ invocation, -isysroot the only difference, fatal
 	  # without and clean with.
@@ -397,7 +328,7 @@ echo "    re-stamped $APP/xash3d -> $(lipo -info "$APP/xash3d" | sed 's/.*: //')
 # Retail content is a convenience for playing this slice on a bench box, not a
 # build input: make-universal.sh takes the code out of $APP and ships no
 # content. A mini that has lost ~/hl-assets must not fail the release build
-# over it (measured on mini-intel 2026-09-07).
+# over it (measured on a Lion mini 2026-09-07).
 if [ -d "$ASSETS" ]; then
 	cp -R "$ASSETS"/. "$APP/valve/"
 else

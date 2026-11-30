@@ -54,7 +54,7 @@ that had nothing to do with the bug.
 Two supporting failures made this last longer than it should have:
 
 **The regression test could not reach its own assertion.**
-`scripts/test-text-input.sh` exists specifically to type into a text box,
+`tests/test-text-input.sh` exists specifically to type into a text box,
 because no earlier smoke test did. Its "reached the menu" gate grepped for the
 literal string `execing mainui.cfg`, and the engine writes that filename with
 colour escapes inside it, so the gate never matched on any machine, ever. Every
@@ -135,4 +135,4 @@ already being done, and costs a file read.
   frame is cheaper than a refutation pass and should come first.
 - `.claude/rules/build-verification.md`: never trust a build's exit code. Same
   shape of failure, one stage earlier.
-- `scripts/test-text-input.sh`, and `BUGFIXES.md` (`grep -n '#18'`) for the fixes themselves.
+- `tests/test-text-input.sh`, and `BUGFIXES.md` (`grep -n '#18'`) for the fixes themselves.

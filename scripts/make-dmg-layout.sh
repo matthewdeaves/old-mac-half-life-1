@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Produce the .DS_Store that gives the release image a laid-out Finder window,
+# macOS only (Finder, BSD stat). Produce the .DS_Store that gives the release image a laid-out Finder window,
 # and print its path. Issue #23.
 #
 # WHY THIS IS A SEPARATE STEP, AND WHY IT RUNS HERE
@@ -8,7 +8,7 @@
 # hard rule: that is what makes it mount on Panther and everything newer
 # (docs/adr/0005, and the hard rules). Tiger has no create-dmg and no package
 # manager to install one, and modern create-dmg wants a bash and an osascript
-# newer than 10.4 ships. Checked 2026-08-29 on mini-g4 and quicksilver: absent
+# newer than 10.4 ships. Checked 2026-08-29 on two Tiger G4s: absent
 # on both.
 #
 # That does not matter, because a window layout is not an operation performed at

@@ -35,6 +35,6 @@ Commands, including all four local arm64 drivers: `docs/BUILD-COMMANDS.md`.
 - `OLDMAC_KEEP_BUILD=1` poisons `BUILD-STAMP`: never for anything shippable.
 - `lipo`/`strings` checks run on this box, never Lion. Output goes under
   `~/oldmac/dist/`, never the repo root or a Desktop.
-- `make-dmg.sh` can stage from `imac-2019` (`SRC_HOST`/`DMG_HOST`), issue #32.
+- `make-dmg.sh` can stage from the 2019 iMac (`SRC_HOST`/`DMG_HOST`), issue #32.
 
 Long-form notes and stories: `docs/BUILD-COMMANDS.md`.

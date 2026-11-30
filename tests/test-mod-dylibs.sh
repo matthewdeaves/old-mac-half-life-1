@@ -32,7 +32,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DIR="${1:-$ROOT/dist/mods}"
 
-[ -d "$DIR" ] || { echo "!! no such directory: $DIR" >&2; exit 2; }
+[ -d "$DIR" ] || { echo "SKIP: needs a folder of mod dylibs, no such directory: $DIR" >&2; exit 77; }
 
 TMP="${TMPDIR:-/tmp}/modload.$$"
 SRC="$ROOT/tests/modprobe.c"

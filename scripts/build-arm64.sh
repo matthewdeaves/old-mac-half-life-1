@@ -94,27 +94,13 @@ echo "==> arm64 slice: floor macOS $ARM64_MIN, C++ runtime libc++"
 # OUTPUT. Refuse to start instead.
 . "$REPO/scripts/build-pins.sh"
 
-check_pin() {
-	local have=""
-	# -e, not -d: a SUBMODULE's .git is a FILE pointing into the superproject,
-	# so -d reports the menu, miniutl and libbacktrace trees as missing when
-	# they are present and correct.
-	[ -e "$2/.git" ] || { echo "!! $1: no source tree at $2 (run scripts/fetch-sources.sh)" >&2; exit 1; }
-	have="$( cd "$2" && git rev-parse HEAD )"
-	[ "$have" = "$3" ] || {
-		echo "!! $1: $2" >&2
-		echo "   is at $have" >&2
-		echo "   want  $3   (scripts/build-pins.sh)" >&2
-		exit 1
-	}
-	echo "    ok  $1 $( short "$3" )"
-}
+. "$REPO/scripts/pin-check.sh"
 
 echo "==> pre-flight: source trees at their pins"
 check_pin engine       "$ENGINE"                                     "$PIN_ENGINE_COMMIT"
-check_pin menu         "$ENGINE/3rdparty/mainui"                     "$PIN_MENU_COMMIT"
-check_pin miniutl      "$ENGINE/3rdparty/mainui/miniutl"             "$PIN_MINIUTL_COMMIT"
-check_pin libbacktrace "$ENGINE/3rdparty/libbacktrace/libbacktrace"  "$PIN_LIBBACKTRACE_COMMIT"
+check_sub menu         "$ENGINE/3rdparty/mainui"                     "$PIN_MENU_COMMIT"
+check_sub miniutl      "$ENGINE/3rdparty/mainui/miniutl"             "$PIN_MINIUTL_COMMIT"
+check_sub libbacktrace "$ENGINE/3rdparty/libbacktrace/libbacktrace"  "$PIN_LIBBACKTRACE_COMMIT"
 check_pin hlsdk        "$HLSDK"                                      "$PIN_HLSDK_COMMIT"
 
 # --- 0) SDL2 from source (once) ----------------------------------------------

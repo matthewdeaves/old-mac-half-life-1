@@ -66,6 +66,11 @@
 # Files are keyed by BASENAME, because the absolute path differs between the two
 # machines and only the contents matter.
 
+# _oldmac_md5 [FILE]  ->  bare hex digest of FILE or stdin (BSD md5 or GNU md5sum)
+_oldmac_md5 () {
+	if command -v md5 >/dev/null 2>&1; then md5 -q "$@"; else md5sum "$@" | awk '{print $1}'; fi
+}
+
 # oldmac_src_stamp FILE...  ->  one md5 on stdout
 oldmac_src_stamp () {
 	for _f in "$@"; do
@@ -77,6 +82,6 @@ oldmac_src_stamp () {
 	# LC_ALL=C so the sort order cannot depend on the locale of the box, and
 	# sorting so the caller's argument order cannot change the answer.
 	for _f in "$@"; do
-		printf '%s  %s\n' "$( basename "$_f" )" "$( md5 -q "$_f" )"
-	done | LC_ALL=C sort | md5 -q
+		printf '%s  %s\n' "$( basename "$_f" )" "$( _oldmac_md5 "$_f" )"
+	done | LC_ALL=C sort | _oldmac_md5
 }

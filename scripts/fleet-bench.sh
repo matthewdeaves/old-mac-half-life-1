@@ -15,7 +15,7 @@
 # If no hosts are given, the default fleet is used. `label` tags the run
 # (e.g. "baseline", "fix-invalidenum", "vbo-on") so before/after rows are easy
 # to compare. Example:
-#   scripts/fleet-bench.sh -l baseline -r gl -W 800 -H 600 yosemite
+#   scripts/fleet-bench.sh -l baseline -r gl -W 800 -H 600 <alias>
 #
 #   BENCH_CSV  override the output CSV path. Default benchmarks/results.csv is
 #              git-tracked and every row is meant to be committed with the
@@ -79,11 +79,12 @@ case "$SCREENMODE" in
 	*) echo "fleet-bench.sh: bad -s mode '$SCREENMODE' (fullscreen|borderless|windowed)" >&2; exit 2 ;;
 esac
 
-# default fleet (SSH host aliases). sawtooth is offline -> excluded.
+# Default fleet: every alias the fleet table says can bench.
 if [ "$#" -gt 0 ]; then
 	HOSTS="$*"
 else
-	HOSTS="yosemite quicksilver mini-g4 imac-g5 mini-intel"
+	HOSTS=$("$ROOT/scripts/shared.sh" fleet-hosts.sh --cap bench | tr '\n' ' ') || exit 1
+	[ -n "$HOSTS" ] || { echo "fleet-bench.sh: fleet table lists no bench hosts" >&2; exit 1; }
 fi
 
 mkdir -p "$BENCHDIR" "$(dirname "$CSV")"

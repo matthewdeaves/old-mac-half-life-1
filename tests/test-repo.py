@@ -244,7 +244,7 @@ def test_build_info_slice_line_is_measured():
     check("make-dmg.sh passes a slice list to provenance_table",
           re.search(r"provenance_table[^\n]*\$SLICE_LINE", dmg) is not None)
     # The value must come from the binary, not from a constant somewhere else.
-    m2 = re.search(r"^SLICE_LINE=(.+)$", dmg, re.M)
+    m2 = re.search(r"^\s*SLICE_LINE=(.+)$", dmg, re.M)
     check("SLICE_LINE is derived from the measured ARCHS", 
           m2 is not None and "$ARCHS" in m2.group(1),
           "found: %s" % (m2.group(1).strip() if m2 else "no SLICE_LINE"))
@@ -471,8 +471,10 @@ def test_drivers_refuse_a_tree_that_is_not_at_its_pin():
             continue
         if "PIN_ENGINE_COMMIT" not in text:
             missing.append("%s sources the pins but never compares PIN_ENGINE_COMMIT" % driver)
-        if "exit 1" not in text:
-            missing.append("%s checks a pin but never exits non-zero" % driver)
+        if not re.search(r'^\s*(?:\.|source)\s+\S*pin-check\.sh', text, re.M):
+            missing.append("%s never sources scripts/pin-check.sh" % driver)
+    if "exit 1" not in "\n".join(shell_commands(read("scripts/pin-check.sh"))):
+        missing.append("scripts/pin-check.sh checks a pin but never exits non-zero")
     check("every build driver reads the pins and refuses a mismatch",
           not missing, "\n".join(missing))
 
@@ -610,7 +612,7 @@ def test_driver_manifest_is_current():
     caught. That protection is only worth anything if the manifest itself is
     current, so editing a driver without running
 
-        scripts/build-all.sh --update-manifest
+        scripts/sync-build-host.sh --refresh-manifest
 
     has to fail here rather than on a build box at midnight.
     """
@@ -637,9 +639,19 @@ def test_driver_manifest_is_current():
                 have = hashlib.md5(fh.read()).hexdigest()
             if have != sum_:
                 bad.append("%s: manifest %s, file %s" % (name, sum_[:8], have[:8]))
+    sync_path = os.path.join(REPO, "scripts", "sync-build-host.sh")
+    with io.open(sync_path, encoding="utf-8") as f:
+        m = re.search(r'^FILES="(.*?)"', f.read(), re.S | re.M)
+    want = [x.strip()[len("scripts/"):] for x in m.group(1).splitlines()
+            if x.strip().startswith("scripts/")
+            and x.strip() != "scripts/driver-manifest.md5"]
+    check("driver manifest lists exactly the scripts/ entries of FILES",
+          listed == want,
+          "manifest %s, FILES %s  (run scripts/sync-build-host.sh --refresh-manifest)"
+          % (listed, want))
     check("driver manifest matches the drivers it lists",
           not bad,
-          "; ".join(bad) + "  (run scripts/build-all.sh --update-manifest)")
+          "; ".join(bad) + "  (run scripts/sync-build-host.sh --refresh-manifest)")
 
 
 def test_every_repo_path_a_driver_reads_is_synced():
@@ -714,21 +726,18 @@ def test_every_repo_path_a_driver_reads_is_synced():
 # ------------------------------------------------------------ bench labels --
 
 def _registered_labels():
-    """Every machine label docs/BENCHMARKING.md recognises.
-
-    Two tables feed it: the current ssh aliases, and the seven historical
-    hostname labels that predate the alias rule. Only table rows inside those
-    two sections count, so prose elsewhere in the doc cannot widen the
-    allowlist by accident.
-    """
+    """Every machine class docs/BENCHMARKING.md lists (table rows in its
+    "Machines (machine classes)" section only, so prose cannot widen it)."""
     out = set()
     keep = False
     for line in read("docs/BENCHMARKING.md").splitlines():
         if line.startswith("## "):
-            keep = ("Machines (SSH aliases)" in line) or ("Row labels" in line)
+            keep = "Machines (machine classes)" in line
             continue
         if keep and line.lstrip().startswith("|"):
-            out.update(re.findall(r"`([^`]+)`", line))
+            cells = line.split("|")
+            if len(cells) > 2:
+                out.update(re.findall(r"`([^`]+)`", cells[1]))
     return out
 
 
@@ -760,14 +769,13 @@ def test_every_bench_label_is_registered():
     # and it would read as a pass, so prove both actually loaded.
     check("results.csv yielded rows to check", len(labels) > 100,
           "got %d rows" % len(labels))
-    check("BENCHMARKING.md yielded a label registry", len(known) > 15,
+    check("BENCHMARKING.md yielded a label registry", len(known) > 10,
           "got %d labels" % len(known))
 
     unknown = sorted(set(x for x in labels if x not in known))
     check("every host label in results.csv is registered in docs/BENCHMARKING.md",
           not unknown,
-          "unregistered: %s\nAdd the machine to the alias table, or the label to\n"
-          "the historical table, in docs/BENCHMARKING.md." % ", ".join(unknown))
+          "unregistered: %s\nAdd the machine class to the table in docs/BENCHMARKING.md." % ", ".join(unknown))
 
 
 def test_the_label_registry_discriminates():
@@ -778,11 +786,12 @@ def test_the_label_registry_discriminates():
     against answers known before reading the output.
     """
     known = _registered_labels()
-    check("registry accepts a current alias", "yosemite-tiger" in known)
-    check("registry accepts a secondary alias", "g3-tiger" in known)
-    check("registry accepts a historical label", "macs-Computer" in known)
+    check("registry accepts a machine class", "ppc7450-1250-10.4" in known)
+    check("registry keeps the two Intel minis apart",
+          "i386-2330-10.7" in known and "i386-1830-10.7" in known)
     check("registry rejects a name that is in no table",
-          "macs-Computer-2" not in known)
+          "ppc7450-1250-10.5" not in known)
+    check("registry rejects a hostname", "macs-Computer" not in known)
     check("registry is not simply everything",
           "Power Mac G3" not in known and "" not in known)
 
@@ -811,6 +820,37 @@ def test_bench_requires_an_explicit_machine_name():
           "wrote the 23 unusable rows in benchmarks/results.csv.")
 
 
+def test_no_fleet_machine_names_in_tooling():
+    """Public repo: scripts, tests, CI, docs and rules name no machine; they ask fleet-hosts.sh."""
+    pat = re.compile(
+        r"\b(yosemite(-tiger|-g3)?|sawtooth|quicksilver(-g4)?|mini-g4|imac-g5|g5-(panther|tiger|desktop|leopard|imac)"
+        r"|quad-(tiger|leopard)|g5quad(-[a-z]+)?|mini-sl|mini-intel2?|imac-2019|lion-build[12]|snow-build1|sequoia-build"
+        r"|qemu-tiger3d|g3-(panther|tiger)|g4-(mini|quicksilver|sawtooth)|macs-Computer)\b")
+    hits = []
+    tops = ("scripts", "tests", ".github", "docs", ".claude", "benchmarks")
+    files = [t for t in ("README.md", "CLAUDE.md", "BUGFIXES.md")]
+    for top in tops:
+        for dp, _, fns in os.walk(os.path.join(REPO, top)):
+            files += [os.path.relpath(os.path.join(dp, fn), REPO) for fn in fns]
+    for rel in files:
+        if rel in ("scripts/shared.sh", "tests/test-repo.py"):
+            continue
+        if not rel.endswith((".sh", ".py", ".yml", ".md", ".conf", ".csv")):
+            continue
+        for n, line in enumerate(read(rel).splitlines(), 1):
+            if pat.search(line):
+                hits.append("%s:%d" % (rel, n))
+    check("no fleet machine name in scripts, tests, CI, docs, rules or benchmarks", not hits,
+          "ask scripts/shared.sh fleet-hosts.sh instead:\n" + "\n".join(hits[:20]))
+
+
+def test_text_input_test_uses_bounded_ssh():
+    body = read("tests/test-text-input.sh")
+    bare = [l for l in shell_commands(body) if re.match(r"\s*ssh\b", l)]
+    check("tests/test-text-input.sh sends every ssh through $SSH (BatchMode, ConnectTimeout)",
+          not bare, "\n".join(bare))
+
+
 def main():
     print("repo invariants (%s)" % REPO)
     for fn in (test_mod_tables_agree,
@@ -833,7 +873,9 @@ def main():
                test_issue_templates_reference_real_labels,
                test_every_bench_label_is_registered,
                test_the_label_registry_discriminates,
-               test_bench_requires_an_explicit_machine_name):
+               test_bench_requires_an_explicit_machine_name,
+               test_no_fleet_machine_names_in_tooling,
+               test_text_input_test_uses_bounded_ssh):
         fn()
     print("\n%d passed, %d failed" % (len(PASSED), len(FAILED)))
     return len(FAILED)
