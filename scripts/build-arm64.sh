@@ -80,6 +80,13 @@ SDL_VER="${OLDMAC_ARM64_SDL:-2.32.4}"
 # retro/arm64-base (upstream release-2.32.4). Bumping SDL_VER needs this too.
 SDL_SHA256="${OLDMAC_ARM64_SDL_SHA256:-f15b478253e1ff6dac62257ded225ff4e7d0c5230204ac3450f1144ee806f934}"
 
+# --sdl-pin prints the SDL version and sha256 and exits: scripts/make-arm64-bundle.sh
+# pre-fetches that tarball on a box with internet (a leased VM may have none).
+if [ "${1:-}" = "--sdl-pin" ]; then
+	echo "$SDL_VER $SDL_SHA256"
+	exit 0
+fi
+
 if [ "$(uname -m)" != "arm64" ]; then
 	echo "!! build-arm64.sh must run on an Apple Silicon Mac (uname -m says $(uname -m))" >&2
 	echo "   The Lion minis cannot target arm64; Xcode 4.6 predates it." >&2
@@ -114,7 +121,13 @@ if [ ! -x "$SDLPREFIX/bin/sdl2-config" ] || \
 	SRC="/tmp/SDL2-arm64-$SDL_VER"
 	if [ ! -d "$SRC" ]; then
 		TGZ="/tmp/SDL2-$SDL_VER.tar.gz"
-		curl -fsSL -o "$TGZ" "https://www.libsdl.org/release/SDL2-$SDL_VER.tar.gz"
+		# OLDMAC_ARM64_SDL_TARBALL: a pre-fetched copy (leased VM, no internet);
+		# the sha256 check below still applies to it.
+		if [ -n "${OLDMAC_ARM64_SDL_TARBALL:-}" ]; then
+			cp "$OLDMAC_ARM64_SDL_TARBALL" "$TGZ"
+		else
+			curl -fsSL -o "$TGZ" "https://www.libsdl.org/release/SDL2-$SDL_VER.tar.gz"
+		fi
 		echo "$SDL_SHA256  $TGZ" | shasum -a 256 -c - >/dev/null || {
 			echo "!! $TGZ is not sha256 $SDL_SHA256" >&2; rm -f "$TGZ"; exit 1; }
 		tar xzf "$TGZ" -C /tmp && rm -f "$TGZ"
