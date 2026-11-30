@@ -57,27 +57,29 @@ merge and nothing of ours to overwrite by accident.
 
 INSTALL
 -------
-1. Double-click "Fix Launch Problems.command" on this disk image. It copies
-   Half-Life to ~/Half-Life, your home folder, and clears the download flag
-   macOS puts on an unsigned app (see TROUBLESHOOTING below). On Panther,
-   Tiger or Leopard the copy still happens and it tells you there is nothing
-   else to clear.
-2. Copy your own "valve" folder into ~/Half-Life, beside Half-Life.app,
-   whole and unmodified. It should contain at least:
+1. Make a folder called Half-Life in /Applications and copy everything from
+   this disk image into it: Half-Life.app, Half-Life Mods.app, Half-Life
+   System Report.app and "Fix Launch Problems.command". (Not Desktop,
+   Documents or Downloads: recent macOS silently blocks an unsigned app
+   writing there.)
+2. Copy your own "valve" folder into /Applications/Half-Life, beside
+   Half-Life.app, whole and unmodified. It should contain at least:
        valve/pak0.pak
        valve/liblist.gam
        valve/*.wad   (halflife.wad, decals.wad, liquids.wad, xeno.wad, ...)
        valve/maps/  valve/models/  valve/sound/  valve/sprites/  valve/gfx/
-3. Double-click Half-Life.app.
-
-Doing this by hand instead: copy Half-Life.app into any normal folder (your
-home folder or /Applications both work - NOT Desktop, Documents or
-Downloads, recent macOS silently blocks an unsigned app writing there, see
-MODERN macOS below), put your "valve" folder beside it, then launch it.
+3. On macOS 10.12 or newer, double-click "Fix Launch Problems.command" in that
+   folder once (see TROUBLESHOOTING below). On older systems it just tells
+   you there is nothing to fix.
+4. Double-click Half-Life.app.
 
 Final layout:
-   ~/Half-Life/Half-Life.app                 (ours: engine + Mac game code inside)
-   ~/Half-Life/valve/                        (yours: retail game data, untouched)
+   /Applications/Half-Life/Half-Life.app     (ours: engine + Mac game code inside)
+   /Applications/Half-Life/valve/            (yours: retail game data, untouched)
+
+DISPLAY
+-------
+Fullscreen at your desktop resolution; a G3 starts at 800x600.
 
 Your saves and settings are written into your valve folder as you play. The app
 itself is never written to, so you can replace it with a newer version at any
@@ -198,32 +200,26 @@ cat > "$IMG/Fix Launch Problems.command" <<'FIXEOF'
 # QuakeSpasm's helper: it fixes the whole folder it sits in, apps, your valve
 # folder and everything else.
 #
-# Run from the disk image it first copies Half-Life to ~/Half-Life, because a
-# read-only image cannot hold your game data.
+# Lives in the Half-Life folder, next to Half-Life.app, and fixes that folder in
+# place. It will not run from the read-only disk image: copy the folder to
+# /Applications first.
 set +e
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-TARGET="$HOME/Half-Life"
 
 echo "Fixing Half-Life's launch flags..."
 echo
 
-# Step 1: get off the disk image, if that is where this is running from.
-# A read-only volume cannot take the write-test file at all.
 if ! touch "$HERE/.hlfixtest" 2>/dev/null; then
-	echo "Running from the disk image. Copying Half-Life to:"
-	echo "    $TARGET"
+	echo "This is the read-only disk image, so there is nothing to fix here."
+	echo "Copy Half-Life.app, Half-Life Mods.app, Half-Life System Report.app and"
+	echo "this file into a new folder /Applications/Half-Life first, put your own"
+	echo "valve folder beside them, then run this from there."
 	echo
-	mkdir -p "$TARGET"
-	for item in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app" "README.txt" "BUILD-INFO.txt"; do
-		if [ -e "$HERE/$item" ]; then
-			cp -R "$HERE/$item" "$TARGET/" && echo "  copied $item"
-		fi
-	done
-	HERE="$TARGET"
-	echo
-else
-	rm -f "$HERE/.hlfixtest"
+	printf 'Press Return to close this window...'
+	read -r _
+	exit 1
 fi
+rm -f "$HERE/.hlfixtest"
 cd "$HERE" || exit 1
 
 if [ ! -e "Half-Life.app" ]; then
@@ -271,21 +267,13 @@ if [ "$needs_fix" = 0 ]; then
 fi
 
 # Recent macOS silently blocks an unsigned app's saves and settings inside
-# Desktop, Documents or Downloads. Move the folder out if that is where it is.
+# Desktop, Documents or Downloads.
 case "$HERE" in
 	"$HOME/Desktop"|"$HOME/Desktop"/*|"$HOME/Documents"|"$HOME/Documents"/*|"$HOME/Downloads"|"$HOME/Downloads"/*)
-		if [ "$HERE" != "$TARGET" ] && [ ! -e "$TARGET" ]; then
-			echo "This folder is inside Desktop, Documents or Downloads, which recent macOS"
-			echo "blocks an unsigned app from writing to. Moving the whole folder to:"
-			echo "    $TARGET"
-			cd "$HOME" && mv "$HERE" "$TARGET" && HERE="$TARGET" && cd "$HERE" && echo "  moved."
-			echo
-		else
-			echo "This folder is inside Desktop, Documents or Downloads, which recent macOS"
-			echo "blocks an unsigned app from writing to. Move it to your home folder or"
-			echo "/Applications by hand, then run this again."
-			echo
-		fi
+		echo "This folder is inside Desktop, Documents or Downloads, which recent macOS"
+		echo "blocks an unsigned app from writing to. Move it to /Applications by hand,"
+		echo "then run this again."
+		echo
 		;;
 esac
 
