@@ -687,6 +687,14 @@ fetch_dmg_back() {
 }
 
 report_result() {
+  # Controls gate: the DMG must ship working keyboard and mouse defaults
+  # (old-mac-build-host docs/controls-gate.md). Skipped with a note only while the
+  # pinned shared scripts predate check-controls.sh; a pin bump makes it fatal.
+  if scripts/shared.sh --resolve check-controls.sh >/dev/null 2>&1; then
+    "$(dirname "$0")/check-controls.sh" "$OUT" || { echo "[make-dmg] FATAL: controls gate failed for $OUT" >&2; exit 1; }
+  else
+    echo "[make-dmg] note: pinned shared scripts predate check-controls.sh; controls gate skipped" >&2
+  fi
   echo "[make-dmg] OK - $OUT"
   echo "           container md5 $LCL_MD5, contents verified vs source, built on $DMG_HOST"
   ls -lh "$OUT"
