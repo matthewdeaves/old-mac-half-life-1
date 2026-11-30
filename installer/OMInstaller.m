@@ -136,7 +136,7 @@ static BOOL omShouldSkipPath( NSString *rel )
 {
 	NSFileManager *fm = [NSFileManager defaultManager];
 	NSMutableArray *candidates = [NSMutableArray array];
-	NSString *appDir = [[[NSBundle mainBundle] bundlePath] stringByDeletingLastPathComponent];
+	NSString *appDir = [OMBundlePath() stringByDeletingLastPathComponent];
 	unsigned i;
 
 	/* Most likely: the user put this installer beside the game. */

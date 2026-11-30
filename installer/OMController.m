@@ -148,7 +148,7 @@ static BOOL om_is_heading( NSString *line );
 	 */
 	{
 		NSFileManager *fm = [NSFileManager defaultManager];
-		NSString *appDir = [[[NSBundle mainBundle] bundlePath] stringByDeletingLastPathComponent];
+		NSString *appDir = [OMBundlePath() stringByDeletingLastPathComponent];
 		NSString *cand = [appDir stringByAppendingPathComponent:@"Half-Life-Mods-install.log"];
 
 		if( ![fm createFileAtPath:cand contents:nil attributes:nil] )
@@ -166,7 +166,7 @@ static BOOL om_is_heading( NSString *line );
 	 * write, and then there is nowhere to put 4 GB of mods. Say so now, plainly,
 	 * rather than failing halfway through.
 	 */
-	if( OMPathIsReadOnly( [[NSBundle mainBundle] bundlePath] ))
+	if( OMPathIsReadOnly( OMBundlePath() ))
 	{
 		[self omLog:@"This app is running from a read-only volume (probably the disk image)."];
 		[self omLog:@"Mods cannot be installed from here."];

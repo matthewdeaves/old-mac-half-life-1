@@ -11,6 +11,8 @@
 #include <sys/types.h>
 #include <sys/sysctl.h>
 #include <mach/machine.h>
+#include <sys/param.h>
+#include <dlfcn.h>
 
 #import <OpenGL/OpenGL.h>
 
@@ -853,6 +855,56 @@ NSString *SRReportText( void )
 }
 
 /*
+ * This app's bundle path, with Gatekeeper App Translocation undone.
+ *
+ * macOS 10.12+ runs a quarantined .app that Finder has not moved on its own
+ * from a random read-only mount (.../AppTranslocation/<uuid>/d/X.app) holding
+ * the .app and nothing else, so "the folder containing this bundle" was an
+ * empty read-only directory: no valve folder, and a false "running from the
+ * disk image". SecTranslocateIsTranslocatedURL and
+ * SecTranslocateCreateOriginalPathForURL (Security.framework, 10.12+) map it
+ * back. Looked up with dlsym, never linked: the PowerPC and Intel slices build
+ * on SDKs that predate them, and on those OSes dlsym returns NULL, which is
+ * fine because nothing is translocated there. CFErrorRef is spelled void*.
+ * Returns the plain bundle path when not translocated or not resolvable.
+ */
+static NSString *SRBundlePath( void )
+{
+	typedef Boolean (*is_t)( CFURLRef, Boolean *, void * );
+	typedef CFURLRef (*orig_t)( CFURLRef, void * );
+	NSString *path = [[NSBundle mainBundle] bundlePath];
+	NSString *real = nil;
+	void *sec;
+	is_t is_translocated;
+	orig_t create_original;
+	CFURLRef url, original = NULL;
+	Boolean translocated = false;
+	char buf[MAXPATHLEN];
+
+	if( path == nil || [path rangeOfString:@"/AppTranslocation/"].location == NSNotFound )
+		return path;
+	sec = dlopen( "/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY );
+	if( !sec )
+		return path;
+	is_translocated = (is_t)dlsym( sec, "SecTranslocateIsTranslocatedURL" );
+	create_original = (orig_t)dlsym( sec, "SecTranslocateCreateOriginalPathForURL" );
+	url = CFURLCreateFromFileSystemRepresentation( NULL, (const UInt8 *)[path fileSystemRepresentation],
+		strlen( [path fileSystemRepresentation] ), true );
+	if( url && is_translocated && create_original &&
+	    is_translocated( url, &translocated, NULL ) && translocated )
+		original = create_original( url, NULL );
+	if( url )
+		CFRelease( url );
+	if( original )
+	{
+		if( CFURLGetFileSystemRepresentation( original, true, (UInt8 *)buf, sizeof( buf )))
+			real = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:buf length:strlen( buf )];
+		CFRelease( original );
+	}
+	return real ? real : path;
+}
+
+/*
  * Where the player's game data is, from this app's point of view.
  *
  * The shipped layout puts all three app bundles NEXT TO the player's own valve
@@ -865,7 +917,7 @@ NSString *SRReportText( void )
  */
 - (NSString *)gameRootOrNil
 {
-	NSString *root = [[[NSBundle mainBundle] bundlePath] stringByDeletingLastPathComponent];
+	NSString *root = [SRBundlePath() stringByDeletingLastPathComponent];
 	NSString *pak  = [root stringByAppendingPathComponent:@"valve/pak0.pak"];
 
 	if( [[NSFileManager defaultManager] fileExistsAtPath:pak] )
