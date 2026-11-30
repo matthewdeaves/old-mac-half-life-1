@@ -60,9 +60,9 @@ INSTALL
 1. Drag the "Half-Life" folder from this disk image to your Applications
    folder. (Not Desktop, Documents or Downloads: recent macOS silently blocks
    an unsigned app writing there.)
-2. Put your own game files in /Applications/Half-Life/valve (the folder is
-   there waiting, with a note in it). Copy the CONTENTS of your retail "valve"
-   folder into it, whole and unmodified. It should contain at least:
+2. Put your own "valve" folder in /Applications/Half-Life, right beside
+   Half-Life.app (there is a note there; copy the whole folder from your
+   retail copy, unmodified). It should contain at least:
        valve/pak0.pak
        valve/liblist.gam
        valve/*.wad   (halflife.wad, decals.wad, liquids.wad, xeno.wad, ...)
@@ -214,8 +214,8 @@ echo
 
 if ! touch "$HERE/.hlfixtest" 2>/dev/null; then
 	echo "This is the read-only disk image, so there is nothing to fix here."
-	echo "Drag the whole Half-Life folder to /Applications first, put your own game"
-	echo "files in its valve folder, then run this from there."
+	echo "Drag the whole Half-Life folder to /Applications first, put your own"
+	echo "valve folder beside Half-Life.app, then run this from there."
 	echo
 	printf 'Press Return to close this window...'
 	read -r _
