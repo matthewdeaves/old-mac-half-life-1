@@ -14,6 +14,7 @@ Half-Life 1 on Xash3D FWGS as one universal fat `Half-Life.app` for PowerPC, Int
 - Before a release run `python3 tests/test-repo.py` and `tests/test-artifact.sh` (see docs/TESTS.md).
 - Repo is public: no addresses, keys, tokens or `.env` content from retro-server-infra.
 - Paste numbers from command output, never retype. No em dashes. No Claude co-author. Never rate or praise work.
+- Each agent works in its own git worktree (`git worktree add`); never run tests or commit in a checkout another agent is using, because they would run over, or commit, that agent's unfinished changes.
 
 ## Where to look
 - Docs → `docs/README.md`
