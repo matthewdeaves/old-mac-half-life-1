@@ -39,7 +39,7 @@ jobs:
         run: |
           fail=0
           for t in tests/test-artifact.sh tests/test-mod-dylibs.sh tests/test-frame.sh \
-                   tests/test-flashlight.py tests/test-ripples.py tests/test-zip.py; do
+                   tests/test-flashlight.py tests/test-ripples.py tests/test-zip.py tests/test-macho-archs.py; do
             case "$t" in *.py) cmd="python3 $t" ;; *) cmd="bash $t" ;; esac
             rc=0; $cmd || rc=$?
             case "$rc" in
