@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-11-30 macho-archs.py crashed on every thin Mach-O
+Cause: it read 8 bytes of header, but a thin file's cputype and cpusubtype sit at bytes 4 to 12, so `struct.unpack` raised on the game dylibs (`hl_*.dylib`, `client_*.dylib`). Fat files worked, so the release checks that only read `xash3d.bin` never saw it.
+Fix: read 12 bytes; `tests/test-macho-archs.py` covers a thin and a fat header.
+
 ## 2026-11-29 bench rows named machines by ssh alias or hostname
 Cause: the `host` column held the ssh alias (a name in a public repo), and 23 older rows a hostname that merged OSes (#15).
 Fix: `bench.sh` writes the machine class `cpu-MHz-os` itself; all rows relabelled from the class table in `docs/BENCHMARKING.md`; the repo test checks both.

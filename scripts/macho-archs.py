@@ -41,12 +41,13 @@ def name(cputype, cpusubtype):
 
 def archs(path):
     with open(path, "rb") as f:
-        head = f.read(8)
+        head = f.read(12)   # magic + cputype + cpusubtype of a thin file
         if len(head) < 8:
             return None
         magic = struct.unpack(">I", head[:4])[0]
         if magic in (0xCAFEBABE, 0xCAFEBABF):   # fat, always big-endian
             n = struct.unpack(">I", head[4:8])[0]
+            f.seek(8)
             size = 20 if magic == 0xCAFEBABE else 32
             table = f.read(n * size)
             out = []
@@ -57,7 +58,9 @@ def archs(path):
         for endian, magics in (("<", (0xCEFAEDFE, 0xCFFAEDFE)),
                                (">", (0xFEEDFACE, 0xFEEDFACF))):
             if magic in magics:
-                ct, st = struct.unpack(endian + "ii", head[4:8])
+                if len(head) < 12:
+                    return None
+                ct, st = struct.unpack(endian + "ii", head[4:12])
                 return [name(ct, st)]
     return None
 
