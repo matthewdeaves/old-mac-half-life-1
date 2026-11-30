@@ -648,17 +648,19 @@ build_and_verify_image() {
         -ov -format UDZO '$REMOTE/out.dmg' >/dev/null && \
       hdiutil verify '$REMOTE/out.dmg' >/dev/null"
 
-    # md5 the shipped files INSIDE the finished image (mount -> hash -> detach) at
-    # a private mountpoint (not /Volumes) to dodge any stale same-name mount.
+    # md5 the shipped files INSIDE the finished image: attach (no -mountpoint, which
+    # Tiger's hdiutil is not proven to honour), read the device and mount point from
+    # the attach output, hash, detach by device.
     DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF'
-REM="$1"; MP="$REM/mnt"
-mkdir -p "$MP"
-hdiutil detach "$MP" >/dev/null 2>&1 || true
-hdiutil attach -nobrowse -readonly -mountpoint "$MP" "$REM/out.dmg" >/dev/null 2>&1 || exit 7
+REM="$1"
+ATT=$(hdiutil attach -nobrowse -readonly "$REM/out.dmg" 2>/dev/null) || exit 7
+DEV=$(echo "$ATT" | awk '/Apple_HFS/ {print $1; exit}')
+MP=$(echo "$ATT" | sed -n 's/^[^ 	]*[ 	]*Apple_HFS[ 	]*//p' | head -n 1)
+[ -n "$DEV" ] && [ -d "$MP" ] || exit 7
 while IFS= read -r f; do
   printf '%s  %s\n' "$(md5 "$MP/$f" 2>/dev/null | awk '{print $NF}')" "$f"
 done < "$REM/ship-files.txt" | sort
-hdiutil detach "$MP" >/dev/null 2>&1 || hdiutil detach -force "$MP" >/dev/null 2>&1 || true
+hdiutil detach "$DEV" >/dev/null 2>&1 || hdiutil detach -force "$DEV" >/dev/null 2>&1 || true
 REMOTE_EOF
   ) || { DMG_SUMS="ssh/hdiutil step failed"; echo "[make-dmg] WARNING: remote verify step failed (attempt $attempt)" >&2; }
     if [ "$DMG_SUMS" = "$SRC_SUMS" ]; then verified=yes; break; fi

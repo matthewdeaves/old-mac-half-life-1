@@ -1,6 +1,6 @@
 # Bugfixes
 
-Search by ticket or date; entries are newest first.
+Search by date or keyword; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.

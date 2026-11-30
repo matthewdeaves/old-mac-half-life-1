@@ -48,8 +48,9 @@ cat > "$T/bin/hdiutil" <<'STUB'
 case "$1" in
 create) while [ $# -gt 0 ]; do case "$1" in -srcfolder) src=$2 ;; esac; last=$1; shift; done
         tar cf "$last" -C "$src" . ;;
-attach) while [ $# -gt 0 ]; do case "$1" in -mountpoint) mp=$2 ;; esac; img=$1; shift; done
-        mkdir -p "$mp" && tar xf "$img" -C "$mp" ;;
+attach) while [ $# -gt 0 ]; do img=$1; shift; done   # no -mountpoint: report device + mount point like Tiger
+        mp="$img.mnt"; mkdir -p "$mp" && tar xf "$img" -C "$mp" || exit 1
+        printf '/dev/disk9\tApple_partition_scheme\t\n/dev/disk9s2\tApple_HFS\t%s\n' "$mp" ;;
 esac
 exit 0
 STUB

@@ -2,7 +2,7 @@
 
 Task guides and reference documents for this repository.
 Start with the task map in `CLAUDE.md`; open a reference only when that task needs it.
-History lookup uses a ticket or date in the active ledger, then `docs/archive/`.
+History lookup uses a date or keyword in the active ledger, then `docs/archive/`.
 
 ## Root references
 
@@ -55,4 +55,4 @@ History lookup uses a ticket or date in the active ledger, then `docs/archive/`.
 
 ## History archive
 
-Older and superseded accounts: [archive/](archive/). Search by ticket or date.
+Older and superseded accounts: [archive/](archive/). Search by date or keyword.

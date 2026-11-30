@@ -1,6 +1,6 @@
 # Incidents
 
-Search by ticket or date; entries are newest first.
+Search by date or keyword; entries are newest first.
 Archive: `docs/archive/`.
 
 ## 2026-08-28 A release claim lives in two places

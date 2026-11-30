@@ -29,6 +29,8 @@ jobs:
         run: tests/test-vm-frame-check.sh
       - name: make-dmg docs
         run: tests/test-make-dmg-docs.sh
+      - name: sync locale
+        run: tests/test-sync-locale.sh
       - name: make-dmg flow
         run: tests/test-make-dmg-flow.sh
       - name: Tests that need a host, an image or a checkout
