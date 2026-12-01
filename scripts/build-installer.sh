@@ -192,6 +192,14 @@ for a in $INSTALLER_INTEL_ARCHES; do
 	build_intel_slice "$a"
 done
 
+# OLDMAC_INSTALLER_X86_ONLY=1: stop with the thin x86_64 slice, $BUILD/installer-x86_64.
+# For re-stamping the x86_64 slice of an existing fat app (OLDMAC_INTEL_SDK builds);
+# the other slices are never rebuilt, so they stay byte-identical.
+if [ "${OLDMAC_INSTALLER_X86_ONLY:-0}" = 1 ]; then
+	echo "==> x86_64-only: thin slice at $BUILD/installer-x86_64, not assembling an app"
+	exit 0
+fi
+
 echo "==> [2/4] compiling ppc (gcc-4.0, 10.3.9 SDK)"
 # -Wno-long-double: the 10.3.9 SDK headers still use it and gcc-4.0 warns loudly.
 for f in $MBED_SRC; do
