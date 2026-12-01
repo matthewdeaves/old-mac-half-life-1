@@ -23,6 +23,10 @@ ARC = (b"_objc_retain\0", b"_objc_release\0", b"_objc_autorelease\0", b"_objc_st
 def ver(v):
     return "%d.%d" % (v >> 16, (v >> 8) & 0xff) + (".%d" % (v & 0xff) if v & 0xff else "")
 
+def ver3(v):
+    """Dylib versions are always major.minor.patch (otool prints 1213.0.0)."""
+    return "%d.%d.%d" % (v >> 16, (v >> 8) & 0xff, v & 0xff)
+
 def x86_slice(b):
     """Return (offset, size) of the x86_64 slice, or None."""
     m = struct.unpack_from(">I", b, 0)[0]
@@ -61,7 +65,7 @@ def inspect(path):
             nameoff, _, cur, _ = struct.unpack_from("<IIII", b, p + 8)
             name = b[p + nameoff:p + csz].split(b"\0")[0].decode("latin1")
             if name.endswith("libSystem.B.dylib"):
-                libsys = ver(cur)
+                libsys = ver3(cur)
         p += csz
     arc = [a[:-1].decode() for a in ARC if a in b[off:off + size]]
     return minos, sdk, libsys, arc
