@@ -114,12 +114,22 @@ INTEL_MIN="${OLDMAC_INTEL_MIN:-10.6}"
 # are both rare and marginal for mods.
 MOD_INTEL_ARCHES="x86_64"
 [ "${OLDMAC_MOD_I386:-1}" = 1 ] && MOD_INTEL_ARCHES="x86_64 i386"
+# OLDMAC_MOD_ONLY_ARCH=x86_64|i386 builds just that Intel slice and keeps the thin pair in
+# dist/mods-<arch>[-sdkX]/<branch>/ (for re-stamping one slice of an existing fat dylib).
+# OLDMAC_MOD_X86_ONLY=1 is the older spelling of OLDMAC_MOD_ONLY_ARCH=x86_64.
+ONLY_ARCH="${OLDMAC_MOD_ONLY_ARCH:-}"
+[ "${OLDMAC_MOD_X86_ONLY:-0}" = 1 ] && ONLY_ARCH=x86_64
+case "$ONLY_ARCH" in ""|x86_64|i386) ;; *) echo "!! OLDMAC_MOD_ONLY_ARCH must be x86_64 or i386" >&2; exit 2 ;; esac
+[ -n "$ONLY_ARCH" ] && MOD_INTEL_ARCHES="$ONLY_ARCH"
 
 # x86_64: Xcode clang + the 10.7 SDK (same as build-lion.sh).
 XC_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 . "$ROOT/scripts/intel-sdk.sh"
 intel_sdk_pick "$XC_DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
-SDK_INTEL="$INTEL_SDK"   # mods are C/C++ (no ObjC), so no shadow header
+SDK_INTEL="$INTEL_SDK"
+# An OLDMAC_INTEL_SDK build gets private build/install/output dirs (never the shared ones).
+BTAG=""; [ "$INTEL_SDK_OVERRIDDEN" = 1 ] && BTAG="-sdk$(basename "$INTEL_SDK" .sdk | sed 's/^MacOSX//')"
+# mods are C/C++ (no ObjC), so no shadow header
 
 # ppc: gcc-4.0 + the 10.3.9 SDK (same as build-ppc-panther.sh). --disable-altivec
 # keeps the slice generic ppc, which is what dlopen wants on a 750.
@@ -292,11 +302,11 @@ build_intel() {
 		export LINKFLAGS="$af -stdlib=libstdc++"
 		export LDFLAGS="$af -stdlib=libstdc++"
 		cd "$tree"
-		rm -rf "build-$arch"
-		"$PY" waf --out="build-$arch" configure --disable-werror
-		"$PY" waf --out="build-$arch" build -j"$(sysctl -n hw.ncpu)"
+		rm -rf "build-$arch$BTAG"
+		"$PY" waf --out="build-$arch$BTAG" configure --disable-werror
+		"$PY" waf --out="build-$arch$BTAG" build -j"$(sysctl -n hw.ncpu)"
 		rm -rf "$dest"
-		"$PY" waf --out="build-$arch" install --destdir="$dest"
+		"$PY" waf --out="build-$arch$BTAG" install --destdir="$dest"
 	) >"$log" 2>&1
 }
 
@@ -400,10 +410,10 @@ for branch in "$@"; do
 	intel_ok=1
 	for a in $MOD_INTEL_ARCHES; do
 		echo "  [intel] building $a ..."
-		if ! build_intel "$tree_i" "$MODSRC/_install/$branch-$a" "$LOGS/$branch-$a.log" "$a"; then
+		if ! build_intel "$tree_i" "$MODSRC/_install/$branch-$a$BTAG" "$LOGS/$branch-$a.log" "$a"; then
 			echo "  !! $a build failed - see $LOGS/$branch-$a.log" >&2; intel_ok=0; break
 		fi
-		if ! verify_build "$MODSRC/_install/$branch-$a" "$gamedir" "$started" "$branch/$a" "$LOGS/$branch-$a.log"; then
+		if ! verify_build "$MODSRC/_install/$branch-$a$BTAG" "$gamedir" "$started" "$branch/$a" "$LOGS/$branch-$a.log"; then
 			intel_ok=0; break
 		fi
 	done
@@ -412,17 +422,17 @@ for branch in "$@"; do
 	# OLDMAC_MOD_X86_ONLY=1: keep just the verified thin x86_64 pair in
 	# dist/mods-x86_64/<branch>/ (for re-stamping the x86_64 slice of existing fat
 	# dylibs, e.g. an OLDMAC_INTEL_SDK build); no ppc build, no lipo, no arm64 fuse.
-	if [ "${OLDMAC_MOD_X86_ONLY:-0}" = 1 ]; then
-		xdd="$MODSRC/_install/$branch-x86_64"
+	if [ -n "$ONLY_ARCH" ]; then
+		xdd="$MODSRC/_install/$branch-$ONLY_ARCH$BTAG"
 		xsv=$(ls "$xdd/$gamedir/$svdir"/*.dylib 2>/dev/null | head -1)
 		xcl=$(ls "$xdd/$gamedir/$cldir"/*.dylib 2>/dev/null | head -1)
 		if [ -z "$xsv" ] || [ -z "$xcl" ]; then
 			echo "  !! x86_64: missing a dylib (server='$xsv' client='$xcl')" >&2; failed="$failed $branch"; continue
 		fi
-		mkdir -p "$ROOT/dist/mods-x86_64/$branch"
-		cp "$xsv" "$ROOT/dist/mods-x86_64/$branch/server.dylib"
-		cp "$xcl" "$ROOT/dist/mods-x86_64/$branch/client.dylib"
-		echo "  ok: dist/mods-x86_64/$branch (thin x86_64 server + client)"
+		mkdir -p "$ROOT/dist/mods-$ONLY_ARCH$BTAG/$branch"
+		cp "$xsv" "$ROOT/dist/mods-$ONLY_ARCH$BTAG/$branch/server.dylib"
+		cp "$xcl" "$ROOT/dist/mods-$ONLY_ARCH$BTAG/$branch/client.dylib"
+		echo "  ok: dist/mods-$ONLY_ARCH$BTAG/$branch (thin $ONLY_ARCH server + client)"
 		built="$built $branch"
 		continue
 	fi
@@ -508,7 +518,7 @@ echo "================================================================"
 # (under Rosetta 2), so forgetting it is invisible. It is a separate script
 # because the same code has to be able to retro-fit mods built before their
 # arm64 slice existed, without rebuilding them.
-if [ "${OLDMAC_MOD_X86_ONLY:-0}" != 1 ] && [ -d "$ROOT/dist/mods-arm64" ]; then
+if [ -z "$ONLY_ARCH" ] && [ -d "$ROOT/dist/mods-arm64" ]; then
 	echo
 	echo "== fusing the arm64 slices =="
 	# A FAILED fuse is not the same as arm64 being absent: some dylibs may have
