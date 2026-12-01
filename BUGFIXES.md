@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-12-01 "Fix Launch Problems.command" removed from the DMG
+Cause: Matt tested notarised builds on Apple Silicon and they find their game data without the helper, so the quarantine and App Translocation workaround is no longer needed.
+Fix: make-dmg-docs.sh no longer writes it or the README steps and troubleshooting text that sent players to it, pack-folder-dmg.sh no longer copies it, and the README, docs/RELEASE.md and the tests no longer mention or expect it. dmg-port.conf keeps it as an optional owned name so deploys remove the old helper from existing installs.
+
 ## 2026-12-01 ppc-only game dylibs make Gatekeeper reject a notarised app as "Unnotarized Developer ID"
 Cause: the notary hashes only the slices it understands, and a Mach-O whose every slice is ppc is not hashed at all, so valve/dlls/hl_ppc.dylib and valve/cl_dlls/client_ppc.dylib (ppc-only by design, each is dlopen'd by name only on a ppc Mac) left the signed app with an unhashed file.
 Fix: each gets PlayBook's empty, never-loaded stub slices (x86_64 minos 10.9 + arm64 minos 11, SDK 27.2, exports only a stub symbol) added with llvm-lipo -create; the ppc slice is byte-identical (checked on the fat-header slice range, sha256) and the ppc Macs still load the same bytes. Those two files are the only expected exception to "every slice at sdk 10.10" and are listed as stub paths for the notary precheck.

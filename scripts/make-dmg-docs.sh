@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sourced by make-dmg.sh: writes the two prose files the image carries, README.txt
-# and "Fix Launch Problems.command", into $IMG. Split out because they are about
-# 330 lines of text that change with the release notes, not with the packaging
-# steps; they use the caller's $IMG, $VERSION and build-id variables.
+# Sourced by make-dmg.sh: writes the prose file the image carries, README.txt,
+# into $IMG. Split out because it is about 160 lines of text that change with
+# the release notes, not with the packaging steps; it uses the caller's $IMG,
+# $VERSION and build-id variables.
 
 # ---- user-facing README inside the image ------------------------------------
 cat > "$IMG/README.txt" <<EOF
@@ -13,11 +13,6 @@ Half-Life 1 on the open-source Xash3D FWGS engine, as ONE universal app for
 PowerPC, Intel and Apple Silicon Macs. The right code slice (PowerPC G3,
 PowerPC G4/G5, 32-bit Intel, 64-bit Intel or Apple Silicon) and the right
 renderer + display mode are chosen automatically at launch.
-
-FIRST: On macOS 10.12 or newer (including Apple Silicon), if the game cannot
-find its data or will not open, run "Fix Launch Problems.command" once. It
-clears the quarantine flag macOS puts on downloaded apps, which otherwise runs
-the app from a hidden read-only copy where it cannot see your game data.
 
 CHECK YOUR MAC IS COVERED
 -------------------------
@@ -59,7 +54,7 @@ INSTALL
 -------
 1. Drag the "Half-Life" folder from this disk image to your Applications
    folder. (Not Desktop, Documents or Downloads: recent macOS silently blocks
-   an unsigned app writing there.)
+   an app writing there.)
 2. Put your own "valve" folder in /Applications/Half-Life, right beside
    Half-Life.app (there is a note there; copy the whole folder from your
    retail copy, unmodified). It should contain at least:
@@ -67,12 +62,7 @@ INSTALL
        valve/liblist.gam
        valve/*.wad   (halflife.wad, decals.wad, liquids.wad, xeno.wad, ...)
        valve/maps/  valve/models/  valve/sound/  valve/sprites/  valve/gfx/
-3. On macOS 10.12 or newer, double-click "Fix Launch Problems.command" in the
-   Half-Life folder once (see TROUBLESHOOTING below). If macOS will not open
-   it, right-click it and choose Open, or use System Settings > Privacy &
-   Security > Open Anyway. On older systems it just says there is nothing to
-   fix.
-4. Double-click Half-Life.app.
+3. Double-click Half-Life.app.
 
 Final layout:
    /Applications/Half-Life/Half-Life.app     (ours: engine + Mac game code inside)
@@ -128,43 +118,13 @@ The tested list above is the hardware available here, not the limit of what can
 work. Reports are how that list gets widened, and a report that it simply worked
 is as useful as one that it did not.
 
-TROUBLESHOOTING: Half-Life cannot find its data / Basedir is .../AppTranslocation/...
--------------------------------------------------------------------------------
-Only possible on macOS 10.12 Sierra or later. It means Half-Life.app still
-carries the quarantine flag from being downloaded, and macOS ran it from a
-temporary sandboxed copy instead of its real folder, so it cannot see the
-valve folder next to it. Fix: right-click "Fix Launch Problems.command",
-choose Open once, then try Half-Life.app again. Or from Terminal, inside the
-Half-Life folder:
-    xattr -dr com.apple.quarantine .
-This only needs doing once per copy of the game.
-
-On Panther, Tiger, Leopard or Lion this cannot happen -- those all predate
-App Translocation -- so "Fix Launch Problems.command" is not needed there.
-Running it anyway is safe: it checks the OS version itself and tells you so.
-
-MODERN macOS (Gatekeeper and privacy protection)
--------------------------------------------------
-The app is unsigned. On recent macOS this causes two separate problems, both
-of which "Fix Launch Problems.command" (above, INSTALL step 1) handles for you:
-
-1. Gatekeeper quarantines it, so the very first launch is blocked with a
-   warning. (Manual fix: right-click Half-Life.app and choose Open, or run
-   xattr -dr com.apple.quarantine on it.)
-2. Recent macOS silently blocks an unsigned app from writing its saves and
-   settings if it is stored inside Desktop, Documents or Downloads - no
-   prompt, and Full Disk Access does not help, because it cannot attach to
-   an app with no stable signed identity. If you see a dialog saying macOS
-   is blocking Half-Life, this is why: move the whole Half-Life folder to
-   your home folder or /Applications and launch it from there.
-
-On Panther or Tiger, neither applies at all: run "Fix Launch Problems.command"
-if you like, but there is nothing for it to do, and it will tell you so.
-Leopard and Snow Leopard have the older, milder version of problem 1 (a
-one-click "are you sure" warning, not a hard block) and not problem 2 at all;
-the fixer still clears it for you as a courtesy. Problem 1 gets a real, hard
-block starting with Lion (previewed 10.7.3, shipped 10.7.5, default from
-Mountain Lion). Problem 2 is Catalina (10.15, 2019) on.
+MODERN macOS (privacy protection)
+---------------------------------
+Recent macOS (Catalina, 10.15, 2019 and later) silently blocks an app from
+writing its saves and settings if it is stored inside Desktop, Documents or
+Downloads - no prompt, and Full Disk Access does not help. If you see a dialog
+saying macOS is blocking Half-Life, this is why: move the whole Half-Life
+folder to your home folder or /Applications and launch it from there.
 
 NOTES
 -----
@@ -182,148 +142,3 @@ If you like this, you may also like my old-Mac universal builds of Quake:
 
 Project: https://github.com/matthewdeaves/old-mac-half-life-1
 EOF
-
-# ---- double-click fixer for modern macOS's two unsigned-app frictions -------
-# Quarantine and TCC's Desktop/Documents/Downloads write-block used to both be
-# manual steps in the README above (right-click Open, or an xattr command
-# typed by hand, plus "move the folder yourself" once a player already hit
-# the privacy-protection dialog from Contents/MacOS/xash3d). A human is not
-# guaranteed to be there to do that - same reasoning as deploy-dmg.sh's own
-# quarantine strip, applied to a player's own download instead of a bench
-# deploy. A .command file opens in Terminal on double-click, no other click
-# needed. Not needed and harmless on Panther/Tiger/Leopard: neither
-# restriction exists pre-10.15, so every check below finds nothing to do.
-cat > "$IMG/Fix Launch Problems.command" <<'FIXEOF'
-#!/bin/bash
-# Fix Launch Problems.command - the ONE launch helper for Half-Life.
-# Clears the macOS "downloaded from the internet" flag that can make
-# Half-Life.app launch cut off from its own data files (App Translocation, see
-# the README's TROUBLESHOOTING section). Safe to run more than once; does
-# nothing if there is nothing to fix. Same behaviour and wording as
-# QuakeSpasm's helper: it fixes the whole folder it sits in, apps, your valve
-# folder and everything else.
-#
-# Lives in the Half-Life folder, next to Half-Life.app, and fixes that folder in
-# place. It will not run from the read-only disk image: copy the folder to
-# /Applications first.
-set +e
-HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-
-echo "Fixing Half-Life's launch flags..."
-echo
-
-if ! touch "$HERE/.hlfixtest" 2>/dev/null; then
-	echo "This is the read-only disk image, so there is nothing to fix here."
-	echo "Drag the whole Half-Life folder to /Applications first, put your own"
-	echo "valve folder beside Half-Life.app, then run this from there."
-	echo
-	printf 'Press Return to close this window...'
-	read -r _
-	exit 1
-fi
-rm -f "$HERE/.hlfixtest"
-cd "$HERE" || exit 1
-
-if [ ! -e "Half-Life.app" ]; then
-	echo "Couldn't find Half-Life.app next to this script."
-	echo "Keep this file inside the Half-Life folder and try again."
-	echo
-	printf 'Press Return to close this window...'
-	read -r _
-	exit 1
-fi
-
-# The bug this fixes (App Translocation silently running Half-Life.app from a
-# randomized sandbox path, cut off from its own valve/) was introduced in
-# macOS 10.12 Sierra. Below that it cannot happen, so say so and stop rather
-# than work through steps that would only ever be a no-op.
-os_version="$(sw_vers -productVersion 2>/dev/null || echo 0)"
-os_major="$(echo "$os_version" | cut -d. -f1)"
-os_minor="$(echo "$os_version" | cut -d. -f2)"
-needs_fix=1
-case "$os_major" in
-	''|*[!0-9]*) needs_fix=1 ;;	# couldn't read a version -- don't skip on a guess
-	*)
-		if [ "$os_major" -lt 10 ]; then
-			needs_fix=0
-		elif [ "$os_major" -eq 10 ]; then
-			case "$os_minor" in
-				''|*[!0-9]*) : ;;	# 10 with no readable minor -- don't skip on a guess
-				*) [ "$os_minor" -lt 12 ] && needs_fix=0 ;;
-			esac
-		fi
-		;;
-esac
-
-if [ "$needs_fix" = 0 ]; then
-	echo "This Mac is running macOS $os_version, which is older than macOS 10.12"
-	echo "Sierra -- the version that introduced the \"downloaded from the internet\""
-	echo "App Translocation behavior this script fixes. It can't happen on this Mac,"
-	echo "so there is nothing for this script to do."
-	echo
-	echo "You don't need this. Just double-click Half-Life.app."
-	echo
-	printf 'Press Return to close this window...'
-	read -r _
-	exit 0
-fi
-
-# Recent macOS silently blocks an unsigned app's saves and settings inside
-# Desktop, Documents or Downloads.
-case "$HERE" in
-	"$HOME/Desktop"|"$HOME/Desktop"/*|"$HOME/Documents"|"$HOME/Documents"/*|"$HOME/Downloads"|"$HOME/Downloads"/*)
-		echo "This folder is inside Desktop, Documents or Downloads, which recent macOS"
-		echo "blocks an unsigned app from writing to. Move it to /Applications by hand,"
-		echo "then run this again."
-		echo
-		;;
-esac
-
-TARGET_DIR="."
-
-# Presence check trusted only via -l's printed output: xattr's own exit codes
-# lie about presence on more than one xattr build on this fleet.
-has_quarantine() { xattr -l "$1" 2>/dev/null | grep -q '^com\.apple\.quarantine:'; }
-
-had_flag=0
-find "$TARGET_DIR" 2>/dev/null | while IFS= read -r f; do
-	has_quarantine "$f" && echo found
-done | grep -q found && had_flag=1
-
-# Fast recursive form first (modern xattr); then a manual walk with
-# non-recursive -d per file for xattr builds that have no -r.
-xattr -dr com.apple.quarantine "$TARGET_DIR" >/dev/null 2>&1 || true
-find "$TARGET_DIR" 2>/dev/null | while IFS= read -r f; do
-	xattr -d com.apple.quarantine "$f" >/dev/null 2>&1 || true
-done
-
-if [ "$had_flag" = 1 ]; then
-	echo "Cleared the download flag."
-else
-	echo "Nothing to fix -- no download flag was set."
-fi
-
-# Force LaunchServices to re-register: a stale registration can make Finder
-# open the wrong copy, independent of the quarantine flag.
-LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-if [ -x "$LSREGISTER" ]; then
-	find "$TARGET_DIR" -maxdepth 4 -iname "*.app" -print 2>/dev/null | while IFS= read -r a; do
-		[ -n "$a" ] || continue
-		"$LSREGISTER" -f "$a" >/dev/null 2>&1 || true
-	done
-fi
-
-if [ ! -f "valve/pak0.pak" ] && [ ! -f "valve/Pak0.pak" ] && [ ! -f "valve/PAK0.PAK" ]; then
-	echo
-	echo "*** No valve/pak0.pak yet -- Half-Life.app will not find its game data until you add it. ***"
-	echo "Put your own Half-Life \"valve\" folder here, beside Half-Life.app:"
-	echo "  $(pwd)/valve/pak0.pak"
-fi
-
-echo
-echo "Done. Close this window, then double-click Half-Life.app again."
-echo
-printf 'Press Return to close this window...'
-read -r _
-FIXEOF
-chmod +x "$IMG/Fix Launch Problems.command"
