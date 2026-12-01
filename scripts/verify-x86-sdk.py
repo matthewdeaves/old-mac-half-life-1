@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the x86_64 slices of Mach-O files were built against the 10.10 SDK.
 
-usage: verify-x86-sdk.py [--min 10.6] [--sdk 10.10] [--libsystem 1213.0.0]
+usage: verify-x86-sdk.py [--arch x86_64|i386] [--min 10.6|any] [--min-map TSV] [--sdk 10.10] [--libsystem 1213.0.0]
                          [--no-arc-all | --no-arc FILE ...] ROOT_OR_FILE...
 
 Hard-fails (exit 1) on every x86_64 slice that has no LC_VERSION_MIN_MACOSX /
@@ -15,6 +15,8 @@ Other architectures are not looked at. Prints one TSV row per slice.
 import os, struct, sys
 
 CPU_X86_64 = 0x01000007
+CPU_I386 = 7
+ARCH = "x86_64"   # --arch i386 checks the 32-bit slices instead
 ARC = (b"_objc_retain\0", b"_objc_release\0", b"_objc_autorelease\0", b"_objc_storeStrong\0",
        b"_objc_retainAutoreleasedReturnValue\0", b"_objc_autoreleaseReturnValue\0",
        b"_objc_retainAutorelease\0", b"_objc_loadWeak\0", b"_objc_storeWeak\0",
@@ -28,7 +30,8 @@ def ver3(v):
     return "%d.%d.%d" % (v >> 16, (v >> 8) & 0xff, v & 0xff)
 
 def x86_slice(b):
-    """Return (offset, size) of the x86_64 slice, or None."""
+    """Return (offset, size) of the slice for ARCH, or None."""
+    want = CPU_I386 if ARCH == "i386" else CPU_X86_64
     m = struct.unpack_from(">I", b, 0)[0]
     if m in (0xcafebabe, 0xcafebabf):
         n = struct.unpack_from(">I", b, 4)[0]
@@ -38,10 +41,10 @@ def x86_slice(b):
                 cpu, _, off, size, _ = struct.unpack_from(">iiIII", b, 8 + i * w)
             else:
                 cpu, _, off, size, _ = struct.unpack_from(">iiQQI", b, 8 + i * w)
-            if (cpu & 0xffffffff) == CPU_X86_64:
+            if (cpu & 0xffffffff) == want:
                 return off, size
         return None
-    if struct.unpack_from("<I", b, 0)[0] == 0xfeedfacf and struct.unpack_from("<i", b, 4)[0] & 0xffffffff == CPU_X86_64:
+    if struct.unpack_from("<I", b, 0)[0] in (0xfeedface, 0xfeedfacf) and struct.unpack_from("<i", b, 4)[0] & 0xffffffff == want:
         return 0, len(b)
     return None
 
@@ -52,7 +55,7 @@ def inspect(path):
         return None
     off, size = s
     ncmds = struct.unpack_from("<I", b, off + 16)[0]
-    p = off + 32
+    p = off + (28 if ARCH == "i386" else 32)
     minos = sdk = None
     libsys = None
     for _ in range(ncmds):
@@ -71,15 +74,22 @@ def inspect(path):
     return minos, sdk, libsys, arc
 
 def main(argv):
-    opt = {"--min": "10.6", "--sdk": "10.10", "--libsystem": "1213.0.0"}
-    noarc, noarc_all, roots = set(), False, []
+    global ARCH
+    opt = {"--min": "10.6", "--sdk": "10.10", "--libsystem": "1213.0.0", "--arch": "x86_64"}
+    noarc, noarc_all, roots, minmap = set(), False, [], {}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a in opt: opt[a] = argv[i + 1]; i += 2
+        elif a == "--min-map":   # TSV path<TAB>minos: per-file floor ("any" for --min means: only with a map or print)
+            for ln in open(argv[i + 1]):
+                f = ln.rstrip("\n").split("\t")
+                if len(f) >= 2: minmap[f[0]] = f[1]
+            i += 2
         elif a == "--no-arc-all": noarc_all = True; i += 1
         elif a == "--no-arc": noarc.add(os.path.abspath(argv[i + 1])); i += 2
         else: roots.append(a); i += 1
+    ARCH = opt["--arch"]
     files = []
     for r in roots:
         if os.path.isdir(r):
@@ -99,13 +109,15 @@ def main(argv):
         minos, sdk, libsys, arc = res
         why = []
         if minos is None: why.append("none")
-        elif minos != opt["--min"]: why.append("minos %s != %s" % (minos, opt["--min"]))
+        else:
+            want_min = minmap.get(os.path.relpath(f, roots[0]) if os.path.isdir(roots[0]) else f, opt["--min"]) if minmap else opt["--min"]
+            if opt["--min"] != "any" and minos != want_min: why.append("minos %s != %s" % (minos, want_min))
         if minos is not None and sdk != opt["--sdk"]: why.append("sdk %s != %s" % (sdk, opt["--sdk"]))
         if libsys != opt["--libsystem"]: why.append("libSystem %s != %s" % (libsys, opt["--libsystem"]))
         if arc and (noarc_all or os.path.abspath(f) in noarc): why.append("ARC symbols: " + ",".join(arc))
-        print("\t".join([f, "x86_64", minos or "none", sdk or "-", libsys or "-", ",".join(arc) or "-", "FAIL: " + "; ".join(why) if why else "ok"]))
+        print("\t".join([f, ARCH, minos or "none", sdk or "-", libsys or "-", ",".join(arc) or "-", "FAIL: " + "; ".join(why) if why else "ok"]))
         bad += bool(why)
-    print("# %d x86_64 slices checked, %d failed" % (n, bad), file=sys.stderr)
+    print("# %d %s slices checked, %d failed" % (n, ARCH, bad), file=sys.stderr)
     return 1 if bad or n == 0 else 0
 
 if __name__ == "__main__":

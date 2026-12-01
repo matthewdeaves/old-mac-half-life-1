@@ -37,7 +37,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/installer"
 OUT="${1:-$ROOT/dist/Half-Life Mods.app}"
-BUILD="$ROOT/dist/installer-build"
+BUILD="$ROOT/dist/installer-build${OLDMAC_INTEL_SDK:+-sdk$(basename "$OLDMAC_INTEL_SDK" .sdk | sed s/^MacOSX//)}"
 MODS="$ROOT/dist/mods"
 
 # --- toolchains (mirroring build-lion.sh / build-ppc-panther.sh) -------------
@@ -195,8 +195,11 @@ done
 # OLDMAC_INSTALLER_X86_ONLY=1: stop with the thin x86_64 slice, $BUILD/installer-x86_64.
 # For re-stamping the x86_64 slice of an existing fat app (OLDMAC_INTEL_SDK builds);
 # the other slices are never rebuilt, so they stay byte-identical.
-if [ "${OLDMAC_INSTALLER_X86_ONLY:-0}" = 1 ]; then
-	echo "==> x86_64-only: thin slice at $BUILD/installer-x86_64, not assembling an app"
+# OLDMAC_INSTALLER_ONLY_ARCH=i386 (with OLDMAC_INSTALLER_ARCHES=i386) stops with $BUILD/installer-i386 likewise.
+ONLY_ARCH="${OLDMAC_INSTALLER_ONLY_ARCH:-}"
+[ "${OLDMAC_INSTALLER_X86_ONLY:-0}" = 1 ] && ONLY_ARCH=x86_64
+if [ -n "$ONLY_ARCH" ]; then
+	echo "==> $ONLY_ARCH-only: thin slice at $BUILD/installer-$ONLY_ARCH, not assembling an app"
 	exit 0
 fi
 
