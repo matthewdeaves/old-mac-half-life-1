@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-12-01 ppc-only game dylibs make Gatekeeper reject a notarised app as "Unnotarized Developer ID"
+Cause: the notary hashes only the slices it understands, and a Mach-O whose every slice is ppc is not hashed at all, so valve/dlls/hl_ppc.dylib and valve/cl_dlls/client_ppc.dylib (ppc-only by design, each is dlopen'd by name only on a ppc Mac) left the signed app with an unhashed file.
+Fix: each gets PlayBook's empty, never-loaded stub slices (x86_64 minos 10.9 + arm64 minos 11, SDK 27.2, exports only a stub symbol) added with llvm-lipo -create; the ppc slice is byte-identical (checked on the fat-header slice range, sha256) and the ppc Macs still load the same bytes. Those two files are the only expected exception to "every slice at sdk 10.10" and are listed as stub paths for the notary precheck.
+
 ## 2026-12-01 i386 slices were built against the 10.7 SDK, which Developer ID notarisation rejects
 Cause: the notary rejected 1.9.25 on 61 i386 files ("SDK older than the 10.9 SDK"): the same hardcoded 10.7 SDK as the x86_64 slices, but only x86_64 had been rebuilt.
 Fix: OLDMAC_INTEL_SDK now also covers OLDMAC_INTEL_ARCH=i386 (build-lion.sh), OLDMAC_MOD_ONLY_ARCH=i386 (build-mod.sh, private build/install/output dirs tagged with the SDK) and OLDMAC_INSTALLER_ONLY_ARCH=i386 (build-installer.sh, private dist/installer-build-sdk10.10). scripts/verify-x86-sdk.py gained --arch i386 and --min-map (per-file floor, so the System Report keeps its 10.4 floor).
