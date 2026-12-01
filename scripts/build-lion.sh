@@ -162,6 +162,15 @@ esac
 ENGINE="$ROOT/vendor/xash3d-fwgs"             # our branch of FWGS/xash3d-fwgs
 HLSDK="$ROOT/vendor/hlsdk-portable"           # our branch of FWGS/hlsdk-portable
 OUT="$ROOT/dist/lion-$INTEL_ARCH"
+# An OLDMAC_INTEL_SDK build must never replace the default build's SDL prefix or
+# output (shared with every other session on this mini; a 10.10 SDL rebuilt over
+# the shared one broke another session's link on 2026-12-01): it gets its own.
+if [ "$INTEL_SDK_OVERRIDDEN" = 1 ]; then
+	SDK_TAG="-sdk$(basename "$SDK" .sdk | sed 's/^MacOSX//')"
+	SDLPREFIX="$SDLPREFIX$SDK_TAG"
+	OUT="$OUT$SDK_TAG"
+	HL_APP_OUT="${HL_APP_OUT:-$ROOT/dist/lion-play$SDK_TAG}"
+fi
 SDL_VER=2.0.22
 # sha256 of the signed libsdl.org SDL2-2.0.22 tarball (SDL#9, GPG-verified by
 # deps). Bumping SDL_VER needs this too.
