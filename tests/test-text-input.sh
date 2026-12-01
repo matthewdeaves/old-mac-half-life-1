@@ -95,10 +95,10 @@ restore_cfg() {
 # PIPE included deliberately: piping this script into `head` closes the pipe
 # early, and without PIPE the trap never ran and the machine was left with its
 # player name set to "Player" and a stale config.cfg.testbak beside it.
-trap '$SSH "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true" >/dev/null 2>&1 || true; restore_cfg' EXIT INT TERM PIPE
+trap '$SSH "$HOST" "killall -TERM xash3d.bin 2>/dev/null || true" >/dev/null 2>&1 || true; restore_cfg' EXIT INT TERM PIPE
 
 echo "[text-input $HOST] cleaning up any stale run"
-$SSH "$HOST" "killall -KILL xash3d.bin 2>/dev/null || true; sleep 2; rm -f $LOG"
+$SSH "$HOST" "killall -TERM xash3d.bin 2>/dev/null || true; sleep 5; rm -f $LOG"
 
 echo "[text-input $HOST] forcing the introduce dialog (name -> Player)"
 $SSH "$HOST" "cp $CFG $CFG.testbak && sed -e 's/^name \".*\"/name \"Player\"/' $CFG.testbak > $CFG"

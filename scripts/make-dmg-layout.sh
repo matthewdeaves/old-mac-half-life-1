@@ -68,6 +68,7 @@ mkdir -p "$SRC/Half-Life.app" "$SRC/Half-Life Mods.app" "$SRC/Half-Life System R
 : > "$SRC/README.txt"
 : > "$SRC/BUILD-INFO.txt"
 
+# std-dmg-exempt: scratch UDRW image only used to let Finder write a .DS_Store; never shipped (the release image is made in make-dmg.sh)
 # A read-write image, because Finder cannot write a .DS_Store onto a read-only
 # one. Tiny: the placeholders are empty.
 rm -f "$IMG"

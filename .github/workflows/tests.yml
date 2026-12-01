@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+      - name: Port standard
+        run: tests/test-standard.sh
       - name: Repo invariants
         run: python3 tests/test-repo.py -v
       - name: lock-check verdicts

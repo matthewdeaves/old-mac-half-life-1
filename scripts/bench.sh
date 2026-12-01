@@ -253,7 +253,7 @@ PID=$!
 
 # If this script is interrupted (Ctrl-C, parent shell gone) the engine keeps
 # running fullscreen with nobody watching it, and the next thing to use this Mac
-# goes fullscreen on top of it - the Rage 128 / R300 wedge. TERM, wait, then KILL.
+# goes fullscreen on top of it - the Rage 128 / R300 wedge. ONE TERM, then wait (never KILL).
 bench_cleanup () {
 	restore_cfg
 	kill -0 $PID 2>/dev/null || return 0
@@ -264,8 +264,8 @@ bench_cleanup () {
 		kill -0 $PID 2>/dev/null || break
 		sleep 1; g=$((g+1))
 	done
-	kill -9 $PID 2>/dev/null
-	killall -9 xash3d.bin xash3d 2>/dev/null
+	# ONE TERM, never KILL (old-mac-build-host docs): a KILLed fullscreen engine can wedge the display.
+	kill -0 $PID 2>/dev/null && echo "bench: engine $PID ignored TERM; left running, not killed" >&2
 }
 trap bench_cleanup EXIT INT TERM
 
@@ -285,11 +285,11 @@ while [ $i -lt "$TIMEOUT" ]; do
 	kill -0 $PID 2>/dev/null || break
 	sleep 2; i=$((i+2))
 done
-# Teardown: TERM first, WAIT, and only then KILL. A hard kill while the engine
+# Teardown: ONE TERM, then WAIT; never KILL. A hard kill while the engine
 # still holds a fullscreen GL context is what corrupts the Rage 128's display LUT
 # on the G3 and hangs the G5's R300 driver - black screen, fans to full,
 # power-button recovery. SIGTERM gives the engine a chance to restore the display
-# first; the KILL stays because SDL/CoreAudio threads do not always answer TERM.
+# first. Never KILL: an engine that ignores TERM is reported and left for a person.
 kill -TERM $PID 2>/dev/null
 killall -TERM xash3d.bin xash3d 2>/dev/null
 g=0
@@ -297,8 +297,7 @@ while [ $g -lt 15 ]; do
 	kill -0 $PID 2>/dev/null || break
 	sleep 1; g=$((g+1))
 done
-kill -9 $PID 2>/dev/null
-killall -9 xash3d.bin xash3d 2>/dev/null
+kill -0 $PID 2>/dev/null && echo "bench: engine $PID ignored TERM; left running, not killed" >&2
 # Settle: the display driver needs a few seconds after a fullscreen exit before
 # anything else goes fullscreen on this box.
 sleep "${COOLDOWN:-3}"

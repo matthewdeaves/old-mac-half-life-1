@@ -645,7 +645,7 @@ build_and_verify_image() {
     # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
     ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
       hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
-        -ov -format UDZO '$REMOTE/out.dmg' >/dev/null && \
+        -ov -format UDZO -fs HFS+ -layout SPUD '$REMOTE/out.dmg' >/dev/null && \
       hdiutil verify '$REMOTE/out.dmg' >/dev/null"
 
     # md5 the shipped files INSIDE the finished image: attach (no -mountpoint, which
@@ -688,13 +688,11 @@ fetch_dmg_back() {
 
 report_result() {
   # Controls gate: the DMG must ship working keyboard and mouse defaults
-  # (old-mac-build-host docs/controls-gate.md). Skipped with a note only while the
-  # pinned shared scripts predate check-controls.sh; a pin bump makes it fatal.
-  if scripts/shared.sh --resolve check-controls.sh >/dev/null 2>&1; then
-    "$(dirname "$0")/check-controls.sh" "$OUT" || { echo "[make-dmg] FATAL: controls gate failed for $OUT" >&2; exit 1; }
-  else
-    echo "[make-dmg] note: pinned shared scripts predate check-controls.sh; controls gate skipped" >&2
-  fi
+  # (old-mac-build-host docs/controls-gate.md). Failing it means no DMG is published.
+  "$(dirname "$0")/check-controls.sh" "$OUT" || { echo "[make-dmg] FATAL: controls gate failed for $OUT" >&2; rm -f "$OUT"; exit 1; }
+  # Notarisation precheck (docs/notarization.md): output is kept next to the DMG for the draft.
+  # A FAIL does not block an ad-hoc Classic-Mac draft; it is loud and the draft must say so.
+  "$(dirname "$0")/notary-precheck-dmg.sh" "$OUT" || echo "[make-dmg] NOTE: notary-precheck did not pass; see $OUT.notary-precheck.txt" >&2
   echo "[make-dmg] OK - $OUT"
   echo "           container md5 $LCL_MD5, contents verified vs source, built on $DMG_HOST"
   ls -lh "$OUT"
