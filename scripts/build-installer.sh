@@ -45,7 +45,10 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 XCBIN="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin"
 export PATH="$XCBIN:$DEVELOPER_DIR/usr/bin:$PATH"
 
-SDK_INTEL="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+. "$ROOT/scripts/intel-sdk.sh"
+intel_sdk_pick "$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+SDK_INTEL="$INTEL_SDK"
+SDK_OBJC="$(intel_sdk_objc_flags)"   # the installer is ObjC (Cocoa): private NSObjCRuntime.h, only when overridden
 SDK_PPC=/Developer/SDKs/MacOSX10.3.9.sdk
 
 # Intel floor, matching the game (scripts/build-lion.sh). The SDK stays at 10.7,
@@ -181,7 +184,7 @@ build_intel_slice() {
 	clang -arch "$arch" -isysroot "$SDK_INTEL" -mmacosx-version-min=$INTEL_MIN \
 		-framework Cocoa -framework Foundation \
 		-Wall -Wno-deprecated-declarations -O2 -o "$BUILD/installer-$arch" \
-		$SOURCES "$obj"/*.o -I"$SRC" -I"$MBEDTLS/include" $ARCHIVE_FLAGS
+		$SOURCES "$obj"/*.o $SDK_OBJC -I"$SRC" -I"$MBEDTLS/include" $ARCHIVE_FLAGS
 }
 
 for a in $INSTALLER_INTEL_ARCHES; do

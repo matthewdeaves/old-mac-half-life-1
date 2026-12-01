@@ -95,7 +95,11 @@ set -euo pipefail
 
 # --- toolchain / SDK ---------------------------------------------------------
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-SDK="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+ROOT_EARLY="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_EARLY/scripts/intel-sdk.sh"
+intel_sdk_pick "$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+SDK="$INTEL_SDK"
+SDK_OBJC="$(intel_sdk_objc_flags)"   # ObjC targets only (SDL2); empty unless OLDMAC_INTEL_SDK is set
 TCXX="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/lib/c++/v1"
 export PATH="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin:$DEVELOPER_DIR/usr/bin:$PATH"
 
@@ -164,6 +168,7 @@ SDL_VER=2.0.22
 SDL_SHA256=fe7cbf3127882e3fc7259a75a0cb585620272c51745d3852ab9dd87960697f2e
 
 echo "==> Intel slice: $INTEL_ARCH, floor $INTEL_MIN, C++ runtime $CXXLIB"
+intel_sdk_describe
 
 # --- pre-flight: every tree must be at the commit build-pins.sh names ---------
 # The port is not applied at build time any more, so a tree at the wrong commit
@@ -184,7 +189,7 @@ check_pin hlsdk  "$HLSDK"  "$PIN_HLSDK_COMMIT"
 # The prefix records what built it (version, arch, floor). Without that, the
 # sdl2-config existence gate cannot tell a bumped SDL_VER or changed floor from
 # a built prefix, and the previous build's SDL ships silently.
-SDL_WANT="$SDL_VER $INTEL_ARCH $INTEL_MIN"
+SDL_WANT="$SDL_VER $INTEL_ARCH $INTEL_MIN $SDK"
 if [ ! -x "$SDLPREFIX/bin/sdl2-config" ] || \
    [ "$(cat "$SDLPREFIX/.built-from" 2>/dev/null)" != "$SDL_WANT" ]; then
 	echo "==> [0/3] building SDL $SDL_VER ($INTEL_ARCH, $INTEL_MIN, Metal disabled)"
@@ -211,7 +216,7 @@ if [ ! -x "$SDLPREFIX/bin/sdl2-config" ] || \
 	( cd "$SRC"
 	  make distclean >/dev/null 2>&1 || true
 	  CC="clang -isysroot $SDK -arch $INTEL_ARCH -mmacosx-version-min=$INTEL_MIN" \
-	  CFLAGS="-isysroot $SDK -arch $INTEL_ARCH -mmacosx-version-min=$INTEL_MIN" \
+	  CFLAGS="-isysroot $SDK -arch $INTEL_ARCH -mmacosx-version-min=$INTEL_MIN $SDK_OBJC" \
 	  LDFLAGS="-isysroot $SDK -arch $INTEL_ARCH -mmacosx-version-min=$INTEL_MIN" \
 	  ./configure --prefix="$SDLPREFIX" --build="$INTEL_ARCH-apple-darwin11" \
 	              --disable-render-metal --disable-video-x11

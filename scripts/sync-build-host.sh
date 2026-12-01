@@ -73,6 +73,8 @@ scripts/make-app.sh
 scripts/build-installer.sh
 scripts/build-sysreport.sh
 scripts/arm64-stamp.sh
+scripts/intel-sdk.sh
+scripts/verify-x86-sdk.py
 scripts/build-mod.sh
 scripts/fuse-mod-arm64.sh
 scripts/patch-hlsdk-mod-bugs.py
