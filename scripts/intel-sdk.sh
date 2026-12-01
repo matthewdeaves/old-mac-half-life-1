@@ -34,8 +34,9 @@ intel_sdk_pick() {
 # the SDK is not overridden.
 intel_sdk_objc_flags() {
 	[ "${INTEL_SDK_OVERRIDDEN:-0}" = 1 ] || return 0
-	local src="$INTEL_SDK/System/Library/Frameworks/Foundation.framework/Headers/NSObjCRuntime.h"
-	local dir="${TMPDIR:-/tmp}/hl-sdk-shadow.$(id -u)"
+	local src dir
+	src="$INTEL_SDK/System/Library/Frameworks/Foundation.framework/Headers/NSObjCRuntime.h"
+	dir="${TMPDIR:-/tmp}/hl-sdk-shadow.$(id -u)"
 	[ -r "$src" ] || { echo "!! no $src" >&2; return 1; }
 	mkdir -p "$dir/Foundation"
 	sed 's/^#define NS_RETURNS_INNER_POINTER.*/#define NS_RETURNS_INNER_POINTER/' "$src" > "$dir/Foundation/NSObjCRuntime.h"

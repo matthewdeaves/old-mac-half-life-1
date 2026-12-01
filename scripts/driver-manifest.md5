@@ -10,7 +10,7 @@ d13a02c42287e28b54296d83fe84d57e  make-app.sh
 a13e064289fe0784579e0965fe70fdec  build-installer.sh
 f4426b35db35a5659b1a68d9f1d50950  build-sysreport.sh
 735724ab452e4996d76959c1eef039d4  arm64-stamp.sh
-f463c724aeb8d9ea2f9df061b8596813  intel-sdk.sh
+6aec2226dd243d9833ac394afff5ee4e  intel-sdk.sh
 79c3e46be3cf26f48cdc6b849385be5c  verify-x86-sdk.py
 ea0aadc784c76518fb8961e0cae4a0bf  build-mod.sh
 3c4d1dabdec28486fbdc159b6cc76294  fuse-mod-arm64.sh
