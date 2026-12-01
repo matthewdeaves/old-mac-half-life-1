@@ -2,7 +2,7 @@ a1fc3aa428380b496483708548224647  build-all.sh
 fcc91308c32a112cf521e38a7d266346  build-pins.sh
 f6f93bb66a2db1dab8a4ff9bac572e64  pin-check.sh
 fc367b41a04db904418e7346ba0e09ba  fetch-sources.sh
-cf7d81ddd8ba6fad040b7c5d07c9c061  build-lion.sh
+b9d40af9f82ec4b02f90465ed29798ac  build-lion.sh
 38510374c1c7ffe456dbe5c7e450517b  build-ppc-tiger.sh
 735dc1b94c5d48c465107156ef817083  build-ppc-panther.sh
 4cedd572ce7cc1951838df21692afcfb  make-universal.sh

@@ -5,6 +5,10 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-12-01 an OLDMAC_INTEL_SDK build replaced the shared default SDL prefix and build outputs on a Lion mini
+Cause: build-lion.sh keys the SDL prefix stamp on the SDK, so the first 10.10 build rm -rf'd and rebuilt ~/oldmac/sdl2-snow-x86_64 and overwrote dist/lion-x86_64 and dist/lion-play; another session's x86_64 link then failed on a symbol the 10.10 SDL did not export.
+Fix: an OLDMAC_INTEL_SDK build uses its own prefix (sdl2-snow-x86_64-sdk10.10), output (dist/lion-x86_64-sdk10.10) and play folder (dist/lion-play-sdk10.10), and never touches the default ones.
+
 ## 2026-12-01 x86_64 slices were built against the 10.7 SDK, which Developer ID notarisation rejects
 Cause: build-lion.sh, build-mod.sh and build-installer.sh hardcoded MacOSX10.7.sdk, so every x86_64 slice recorded sdk 10.7 and libSystem 159.1; notarisation needs SDK 10.9 or later (the floor, -mmacosx-version-min, is unaffected).
 Fix: OLDMAC_INTEL_SDK=/path/to/MacOSX10.10.sdk (scripts/intel-sdk.sh) selects the SDK for those three scripts; the default is unchanged. Xcode 4.6.3's clang cannot parse the 10.10 Foundation headers (NS_RETURNS_INNER_POINTER on an @property), so ObjC targets only (SDL2, the Mods installer) get a private copy of Foundation/NSObjCRuntime.h with that one macro blanked, via -I; the SDK is never edited and nothing ObjC here is built with ARC. scripts/verify-x86-sdk.py fails any x86_64 slice with no version command, a minos other than 10.6, an sdk other than 10.10, a libSystem other than 1213.0.0, or (for the non-ARC set) any ARC runtime symbol.
