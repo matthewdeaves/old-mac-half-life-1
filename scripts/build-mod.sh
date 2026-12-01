@@ -117,7 +117,9 @@ MOD_INTEL_ARCHES="x86_64"
 
 # x86_64: Xcode clang + the 10.7 SDK (same as build-lion.sh).
 XC_DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-SDK_INTEL="$XC_DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+. "$ROOT/scripts/intel-sdk.sh"
+intel_sdk_pick "$XC_DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.7.sdk"
+SDK_INTEL="$INTEL_SDK"   # mods are C/C++ (no ObjC), so no shadow header
 
 # ppc: gcc-4.0 + the 10.3.9 SDK (same as build-ppc-panther.sh). --disable-altivec
 # keeps the slice generic ppc, which is what dlopen wants on a 750.
