@@ -37,8 +37,7 @@ Your own Half-Life `valve` folder (Steam or disc) goes in `Half-Life/valve`, wit
 
 1. Open the DMG and drag the `Half-Life` folder to `/Applications` (not Desktop, Documents or Downloads: those are privacy-gated per app and the game cannot save there).
 2. Copy your game files into `Half-Life/valve`.
-3. On macOS 10.12 or later, double-click `Fix Launch Problems.command` in the folder once. If macOS refuses, right-click it and choose Open, or use System Settings > Privacy & Security > Open Anyway. It clears the download quarantine flag on the whole folder.
-4. Double-click `Half-Life.app`.
+3. Double-click `Half-Life.app`.
 
 On macOS 10.14 and later the game asks for microphone access at first launch; it is for voice chat only.
 

@@ -11,7 +11,7 @@ Flow, rules and the precheck are in old-mac-build-host `docs/notarization.md`; i
 - A ppc-only Mach-O inside a bundle fails: fuse a stub Intel slice or ship it outside the bundle.
 - i386/x86_64 slices link against a >= 10.9 SDK with an honest SDK record (never vtool-edit the sdk field); arm64 needs a >= 11.0 SDK and a signature; dylib compatibility versions must be <= what the slice's minos OS ships.
 - Run `scripts/notary-precheck-dmg.sh <dmg>` (container if no 7z) on every draft DMG and attach `<dmg>.notary-precheck.txt` with `gh release upload`. A FAIL does not block an ad-hoc Classic-Mac draft, but the draft body says "not notarisable as is: notary-precheck FAIL, see attached" and it is never handed to PlayBook.
-- Ad-hoc builds are not notarisable and ship as Classic-Mac DMGs. `Fix Launch Problems.command` stays.
+- Ad-hoc builds are not notarisable and ship as Classic-Mac DMGs.
 
 ## Verify
 Run the checks in `docs/TESTS.md`. Claims in both the release notes and the publish script's `--title` must match the evidence; the mismatch story is in `docs/INCIDENTS.md`, 2026-08-28.

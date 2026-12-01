@@ -3,14 +3,14 @@
 #
 #   scripts/pack-folder-dmg.sh SIGNED_STAGE OUT_DIR DMG_HOST VERSION
 #
-# SIGNED_STAGE is the directory make-dmg.sh left after signing (three apps, the helper, README.txt,
+# SIGNED_STAGE is the directory make-dmg.sh left after signing (three apps, README.txt,
 # BUILD-INFO.txt). Nothing inside an .app is touched here, so the signature stays valid; the apps are copied
 # byte for byte. The image root gets:
 #   README.txt                          same text as the one inside the folder
 #   Half-Life/                          drag this to Applications
 #     Half-Life.app  Half-Life Mods.app  Half-Life System Report.app
 #     PUT YOUR valve FOLDER HERE.txt   (no empty valve/ folder: the app's "needs your game data" dialog fires only when valve/ is absent)
-#     Fix Launch Problems.command  README.txt  CONTROLS.txt  BUILD-INFO.txt
+#     README.txt  CONTROLS.txt  BUILD-INFO.txt
 # DMG_HOST is a Tiger Mac (hdiutil UDZO). The script claims it with pick-bench-host.sh --run, unless the
 # caller already holds that host's claim (RETRO_BENCH_LOCK == DMG_HOST), the same guard make-dmg.sh uses.
 # Output: OUT_DIR/Half-Life-<VERSION>-Classic-Mac.dmg, every file md5-checked inside the finished image.
@@ -28,7 +28,7 @@ for a in "Half-Life.app" "Half-Life Mods.app" "Half-Life System Report.app"; do
 	[ -d "$STAGE/$a" ] || { echo "!! $STAGE/$a missing" >&2; exit 1; }
 	cp -a "$STAGE/$a" "$IMG/Half-Life/"
 done
-cp -p "$STAGE/Fix Launch Problems.command" "$STAGE/README.txt" "$STAGE/BUILD-INFO.txt" "$IMG/Half-Life/"
+cp -p "$STAGE/README.txt" "$STAGE/BUILD-INFO.txt" "$IMG/Half-Life/"
 cp "$ROOT/docs/CONTROLS.md" "$IMG/Half-Life/CONTROLS.txt"
 cp -p "$STAGE/README.txt" "$IMG/README.txt"
 cat > "$IMG/Half-Life/PUT YOUR valve FOLDER HERE.txt" <<'NOTE'
@@ -40,7 +40,6 @@ files and the maps, models, sound, sprites and gfx folders.
 
 This game does not include Valve's game data. You can delete this note.
 NOTE
-chmod 755 "$IMG/Half-Life/Fix Launch Problems.command"
 sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
 ( cd "$IMG" && find . -type f | sort | while IFS= read -r f; do sha256_of "$f"; done ) > "$OUT/img.sha256"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
