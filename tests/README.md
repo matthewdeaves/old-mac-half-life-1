@@ -1,9 +1,11 @@
 # Tests
 
-Fifteen layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
+Seventeen layers, split by what they need to run. A test whose input is missing prints `SKIP: <reason>` and exits 77, which is not a pass; CI reports it as skipped.
 
 | | Needs | Runs |
 |---|---|---|
+| `gate.sh` | git, Python 3, docker for shellcheck | before every push (`scripts/push.sh`); runs the rows below that say CI plus `test-standard.sh` |
+| `test-standard.sh` | a sibling `old-mac-build-host` checkout for the shared.sh comparison | static port-standard checks; part of the gate |
 | `test-repo.py` | a checkout and Python 3 | anywhere; CI also runs it on every push, free on a public repo |
 | `test-lock-check.sh` | nothing (stub picker) | anywhere; CI runs it |
 | `test-host-selection.sh` | nothing (fake ssh and fleet table) | anywhere; CI runs it |

@@ -47,9 +47,9 @@ cleanup() {
 	rm -f valve/hw-shot.cfg 2>/dev/null   # ours, not the player's
 	for p in $( engines ); do kill    "$p" 2>/dev/null; done
 	killall xash3d.bin xash3d 2>/dev/null
-	sleep 2
-	for p in $( engines ); do kill -9 "$p" 2>/dev/null; done
-	killall -9 xash3d.bin xash3d 2>/dev/null
+	# ONE TERM, never KILL: a KILLed fullscreen engine can wedge the display. Wait for it to leave.
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [ -z "$( engines )" ] && break; sleep 1; done
+	[ -z "$( engines )" ] || echo "engine ignored TERM; left running, not killed" >&2
 	# macOS puts up a "quit unexpectedly" dialog when the engine crashes, and that
 	# dialog outlives the process. Left alone it sits on the screen until somebody
 	# walks over and clicks it, which is no good on a machine being driven remotely.
@@ -57,7 +57,7 @@ cleanup() {
 	# 10.4, so both names are covered, along with the dialog window itself.
 	killall ReportCrash CrashReporter crashreporterd 2>/dev/null
 	for p in $( ps ax | grep -E '[R]eportCrash|[C]rashReporter' | awk '{ print $1 }' ); do
-		kill -9 "$p" 2>/dev/null
+		kill "$p" 2>/dev/null
 	done
 	sleep 1
 }

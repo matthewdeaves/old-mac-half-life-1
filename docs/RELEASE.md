@@ -3,7 +3,15 @@
 Fleet release procedure governs promotion; this page maps the Half-Life inputs.
 
 ## Package
-Release DMGs build on a Tiger G4 using `-format UDZO`, with md5 checks of every binary. See the packaging decision in `docs/adr/` under 0005 and the command reference in `docs/BUILD-COMMANDS.md`.
+Release DMGs build on a Tiger G4 using `-format UDZO -fs HFS+ -layout SPUD` (Apple Partition Map + HFS+; never APFS, GPT, ULFO or ULMO), with md5 checks of every binary. `make-dmg.sh` and `pack-folder-dmg.sh` then run `scripts/check-controls.sh` (spec: `controls.tsv`; a failure publishes no DMG) and `scripts/notary-precheck-dmg.sh`. See the packaging decision in `docs/adr/` under 0005 and the command reference in `docs/BUILD-COMMANDS.md`.
+
+## Notarisation
+Flow, rules and the precheck are in old-mac-build-host `docs/notarization.md`; in short:
+- PlayBook signs on Matt's Mac (Developer ID, hardened runtime, timestamp). No certificates on build hosts or VMs.
+- A ppc-only Mach-O inside a bundle fails: fuse a stub Intel slice or ship it outside the bundle.
+- i386/x86_64 slices link against a >= 10.9 SDK with an honest SDK record (never vtool-edit the sdk field); arm64 needs a >= 11.0 SDK and a signature; dylib compatibility versions must be <= what the slice's minos OS ships.
+- Run `scripts/notary-precheck-dmg.sh <dmg>` (container if no 7z) on every draft DMG and attach `<dmg>.notary-precheck.txt` with `gh release upload`. A FAIL does not block an ad-hoc Classic-Mac draft, but the draft body says "not notarisable as is: notary-precheck FAIL, see attached" and it is never handed to PlayBook.
+- Ad-hoc builds are not notarisable and ship as Classic-Mac DMGs. `Fix Launch Problems.command` stays.
 
 ## Verify
 Run the checks in `docs/TESTS.md`. Claims in both the release notes and the publish script's `--title` must match the evidence; the mismatch story is in `docs/INCIDENTS.md`, 2026-08-28.

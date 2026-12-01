@@ -47,7 +47,7 @@ SSH="ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o Serv
 R="/tmp/hl-pack-$VER"
 $SSH "$HOST" "rm -rf '$R' && mkdir -p '$R'"
 rsync -a -e "$SSH" "$IMG/" "$HOST:$R/img/"
-$SSH "$HOST" "rm -f '$R/out.dmg' && hdiutil create -volname '$VOL' -srcfolder '$R/img' -ov -format UDZO '$R/out.dmg' >/dev/null && hdiutil verify '$R/out.dmg' >/dev/null"
+$SSH "$HOST" "rm -f '$R/out.dmg' && hdiutil create -volname '$VOL' -srcfolder '$R/img' -ov -format UDZO -fs HFS+ -layout SPUD '$R/out.dmg' >/dev/null && hdiutil verify '$R/out.dmg' >/dev/null"
 md5f() { if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 "$1" | awk '{print $NF}'; fi; }
 SRC=$(cd "$IMG" && find . -type f | while IFS= read -r f; do printf '%s  %s\n' "$(md5f "$f")" "${f#./}"; done | sort -k2)
 GOT=$($SSH "$HOST" bash -s "$R" <<'REMOTE'
@@ -64,4 +64,6 @@ REMOTE
 [ "$SRC" = "$GOT" ] || { echo "!! files inside the DMG differ from the staged image" >&2; diff <(echo "$SRC") <(echo "$GOT") | head >&2; exit 1; }
 scp -q "$HOST:$R/out.dmg" "$DMG"
 $SSH "$HOST" "rm -rf '$R'" || true
+"$ROOT/scripts/check-controls.sh" "$DMG" || { echo "!! controls gate failed for $DMG" >&2; rm -f "$DMG"; exit 1; }
+"$ROOT/scripts/notary-precheck-dmg.sh" "$DMG" || echo "NOTE: notary-precheck did not pass; see $DMG.notary-precheck.txt (attach it to the draft)" >&2
 echo "OK $DMG ($(echo "$GOT" | wc -l) files verified inside the image)"

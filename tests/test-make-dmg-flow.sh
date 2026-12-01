@@ -12,6 +12,7 @@ cp "$SCRIPT" "$T/repo/scripts/make-dmg.sh"
 for s in build-pins.sh make-dmg-docs.sh; do cp "$REAL/scripts/$s" "$T/repo/scripts/"; done
 sed -i "s|/usr/libexec/PlistBuddy|$T/bin/PlistBuddy|g" "$T/repo/scripts/make-dmg.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/repo/scripts/lock-check.sh"
+for s in check-controls.sh notary-precheck-dmg.sh; do printf '#!/bin/sh\nexit 0\n' > "$T/repo/scripts/$s"; done
 printf '#!/bin/sh\necho "ppc ppc750 ppc7400 i386 x86_64 arm64"\n' > "$T/repo/scripts/macho-archs.py"
 echo 9.9 > "$T/repo/VERSION"
 for i in Half-Life Half-Life-Mods Half-Life-SysReport; do echo icon > "$T/repo/MacOSX/$i.icns"; done

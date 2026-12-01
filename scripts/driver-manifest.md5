@@ -19,4 +19,4 @@ f4426b35db35a5659b1a68d9f1d50950  build-sysreport.sh
 4c83ba6fd7ea6520cdc873c8cfe0263b  patch-hlsdk-ppc-darwin.py
 f196deffbfc32fe17a7cf25dd24edde5  patch-hlsdk-shared-clientbugs.py
 02670392bfbfd43f9e1ef28bb9c1efce  patch-hlsdk-xcompile-ppc.py
-981db4b5ce4d9a2d79a37632a131a66e  build-server-linux.sh
+b95ddcd6df21ca5d674d558f24349087  build-server-linux.sh
