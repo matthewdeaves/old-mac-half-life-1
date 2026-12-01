@@ -111,7 +111,7 @@ def main(argv):
         if minos is None: why.append("none")
         else:
             want_min = minmap.get(os.path.relpath(f, roots[0]) if os.path.isdir(roots[0]) else f, opt["--min"]) if minmap else opt["--min"]
-            if opt["--min"] != "any" and minos != want_min: why.append("minos %s != %s" % (minos, want_min))
+            if want_min != "any" and minos != want_min: why.append("minos %s != %s" % (minos, want_min))
         if minos is not None and sdk != opt["--sdk"]: why.append("sdk %s != %s" % (sdk, opt["--sdk"]))
         if libsys != opt["--libsystem"]: why.append("libSystem %s != %s" % (libsys, opt["--libsystem"]))
         if arc and (noarc_all or os.path.abspath(f) in noarc): why.append("ARC symbols: " + ",".join(arc))
