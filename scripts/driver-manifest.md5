@@ -7,12 +7,12 @@ cf7d81ddd8ba6fad040b7c5d07c9c061  build-lion.sh
 735dc1b94c5d48c465107156ef817083  build-ppc-panther.sh
 4cedd572ce7cc1951838df21692afcfb  make-universal.sh
 d13a02c42287e28b54296d83fe84d57e  make-app.sh
-a13e064289fe0784579e0965fe70fdec  build-installer.sh
+5587fabf548e6bce76b2908b7ee34094  build-installer.sh
 f4426b35db35a5659b1a68d9f1d50950  build-sysreport.sh
 735724ab452e4996d76959c1eef039d4  arm64-stamp.sh
 6aec2226dd243d9833ac394afff5ee4e  intel-sdk.sh
 79c3e46be3cf26f48cdc6b849385be5c  verify-x86-sdk.py
-ea0aadc784c76518fb8961e0cae4a0bf  build-mod.sh
+6dffe210766a83630dd54fb30aaa1677  build-mod.sh
 3c4d1dabdec28486fbdc159b6cc76294  fuse-mod-arm64.sh
 57a1c170efd62be52649fcabe7251d74  patch-hlsdk-mod-bugs.py
 3d702b6ad1a3480f4887759391ba0956  patch-hlsdk-mod-gcc4.py

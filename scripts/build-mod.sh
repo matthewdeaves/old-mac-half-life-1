@@ -409,6 +409,24 @@ for branch in "$@"; do
 	done
 	[ "$intel_ok" -eq 1 ] || { failed="$failed $branch"; continue; }
 
+	# OLDMAC_MOD_X86_ONLY=1: keep just the verified thin x86_64 pair in
+	# dist/mods-x86_64/<branch>/ (for re-stamping the x86_64 slice of existing fat
+	# dylibs, e.g. an OLDMAC_INTEL_SDK build); no ppc build, no lipo, no arm64 fuse.
+	if [ "${OLDMAC_MOD_X86_ONLY:-0}" = 1 ]; then
+		xdd="$MODSRC/_install/$branch-x86_64"
+		xsv=$(ls "$xdd/$gamedir/$svdir"/*.dylib 2>/dev/null | head -1)
+		xcl=$(ls "$xdd/$gamedir/$cldir"/*.dylib 2>/dev/null | head -1)
+		if [ -z "$xsv" ] || [ -z "$xcl" ]; then
+			echo "  !! x86_64: missing a dylib (server='$xsv' client='$xcl')" >&2; failed="$failed $branch"; continue
+		fi
+		mkdir -p "$ROOT/dist/mods-x86_64/$branch"
+		cp "$xsv" "$ROOT/dist/mods-x86_64/$branch/server.dylib"
+		cp "$xcl" "$ROOT/dist/mods-x86_64/$branch/client.dylib"
+		echo "  ok: dist/mods-x86_64/$branch (thin x86_64 server + client)"
+		built="$built $branch"
+		continue
+	fi
+
 	echo "  [ppc] building ppc ..."
 	if ! build_ppc "$tree_p" "$dest_p" "$log_p"; then
 		echo "  !! ppc build failed - see $log_p" >&2; failed="$failed $branch"; continue
@@ -490,7 +508,7 @@ echo "================================================================"
 # (under Rosetta 2), so forgetting it is invisible. It is a separate script
 # because the same code has to be able to retro-fit mods built before their
 # arm64 slice existed, without rebuilding them.
-if [ -d "$ROOT/dist/mods-arm64" ]; then
+if [ "${OLDMAC_MOD_X86_ONLY:-0}" != 1 ] && [ -d "$ROOT/dist/mods-arm64" ]; then
 	echo
 	echo "== fusing the arm64 slices =="
 	# A FAILED fuse is not the same as arm64 being absent: some dylibs may have
