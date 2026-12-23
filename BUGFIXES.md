@@ -5,6 +5,12 @@ Archive: `docs/archive/BUGFIXES.md`.
 F-number findings refer to `docs/port/POWERPC-FINDINGS.md`.
 Dates added to undated accounts identify their recorded evidence or first Git record, not a newly inferred incident date.
 
+## 2026-12-23 SDL clock overflow on PowerPC
+Symptom: `SDL_GetTicks` jumped back to near zero after 7 to 17 minutes on PowerPC (sooner on a faster timebase), so waits and animations could freeze.
+Cause: PowerPC `mach_timebase_info` has a numer of about 1e9, so elapsed * numer overflowed 64 bits in SDL's `src/timer/unix/SDL_systimer.c`.
+Fix: SDL pin moved to `804049d8` (tag `retro/panther-ppc-timer-fix-v3`), which does the sum in double.
+Evidence: a numeric check over 30 days at five PowerPC clock rates has no jump and no error above 1 ms, and the fixed SDL compiles with the 10.3.9 SDK. Released builds up to today still have the old SDL; the next release needs its PowerPC slices rebuilt.
+
 ## 2026-12-01 "Fix Launch Problems.command" removed from the DMG
 Cause: Matt tested notarised builds on Apple Silicon and they find their game data without the helper, so the quarantine and App Translocation workaround is no longer needed.
 Fix: make-dmg-docs.sh no longer writes it or the README steps and troubleshooting text that sent players to it, pack-folder-dmg.sh no longer copies it, and the README, docs/RELEASE.md and the tests no longer mention or expect it. dmg-port.conf keeps it as an optional owned name so deploys remove the old helper from existing installs.

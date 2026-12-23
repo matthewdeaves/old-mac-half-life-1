@@ -61,11 +61,11 @@ PIN_HLSDK_UPSTREAM="FWGS/hlsdk-portable@8c5b2846"
 
 # --- SDL: PowerPC only, linked statically ------------------------------------
 # alex-free/panther-sdl2 (SDL 2.0.3, targeting 10.3 and 10.4), carried on the
-# fleet's shared SDL fork (tag retro/panther-ppc-sdl1-fix-v2). The Intel slice
+# fleet's shared SDL fork (tag retro/panther-ppc-timer-fix-v3). The Intel slice
 # builds stock SDL 2.0.22 as a dylib and needs none of this. docs/adr/0004.
 PIN_SDL_URL="https://github.com/matthewdeaves/SDL.git"
 PIN_SDL_BRANCH="retro/panther-ppc-v2"
-PIN_SDL_COMMIT="1b299830ce15b9d4e8bf7bee3c14436ed5376506"
+PIN_SDL_COMMIT="804049d8ac991512fd5afc0d9c920de31d820eb3"
 PIN_SDL_UPSTREAM="alex-free/panther-sdl2@bd33187"
 
 # --- installer-only third-party libraries ------------------------------------
