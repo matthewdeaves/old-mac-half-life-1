@@ -1,81 +1,89 @@
-# Half-Life on old Macs
+# Half-Life for old Macs
 
-Half-Life 1 on the open-source [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) engine, as one universal `Half-Life.app` for PowerPC, Intel and Apple Silicon Macs, from Mac OS X 10.3.9 Panther to current macOS. It also plays 25 Half-Life mods. Mac OS X and macOS only; not Mac OS 9. No Valve game content is included.
+![Half-Life on an Intel Mac mini](docs/images/readme/hl-1.jpg)
 
-## Latest release
+Half-Life for PowerPC, Intel and Apple Silicon Macs, from Mac OS X 10.3.9 Panther to today's macOS. It is one app built on the open-source [Xash3D FWGS](https://github.com/FWGS/xash3d-fwgs) engine. It plays 25 Half-Life mods too.
 
-[Latest release](https://github.com/matthewdeaves/old-mac-half-life-1/releases/latest), disk image `Half-Life-<version>-Classic-Mac.dmg`. One DMG covers every supported Mac.
+## Download
 
-From 1.9.25 the apps are signed with a Developer ID and notarised by Apple. Earlier releases are ad-hoc signed only.
+**[Get the latest release](https://github.com/matthewdeaves/old-mac-half-life-1/releases/latest)** and pick `Half-Life-<version>-Classic-Mac.dmg`.
 
-The DMG holds one `Half-Life` folder with three apps:
+The one disk image works on every Mac listed below. It is signed and notarised by Apple, so it opens normally on new Macs too.
 
-- `Half-Life.app`, the game
-- `Half-Life Mods.app`, which installs the 25 supported mods from where their authors published them, verified by checksum (see [`installer/README.md`](installer/README.md))
-- `Half-Life System Report.app`, which reports the Mac and the slice the game would load, if the game will not launch; it reads only and sends nothing
+## Which Macs
 
-## Supported Macs
+| Mac | System |
+|---|---|
+| PowerPC G3, G4 and G5 | Mac OS X 10.3.9 or later |
+| 32-bit Intel (Core Solo, Core Duo) | Mac OS X 10.6 |
+| 64-bit Intel | Mac OS X 10.6 or later |
+| Apple Silicon (M1 and later) | macOS 11 or later |
 
-One binary with five slices. The CPU alone selects the slice.
-
-| CPU | macOS | Slice |
-|---|---|---|
-| G3 | 10.3.9 to 10.5 | `ppc750` |
-| G4 | 10.3.9 to 10.5 | `ppc7400` |
-| G5 | 10.3.9 to 10.5 | `ppc7400` |
-| Intel 32-bit (Core Solo / Duo) | 10.6 | `i386` |
-| Intel 64-bit | 10.6 and later | `x86_64` |
-| Apple Silicon | macOS 11 and later | `arm64` |
-
-Not run on hardware: the `i386` slice, a G4 on 10.3.9, a G3 on 10.5, and macOS 10.12 to 26 on Intel. Release 1.9.24 was smoke-tested on G3 (10.3.9, 10.4.11), G5 (10.3.9, 10.4.11, 10.5.8), G4 (10.4.11), Intel (10.6.8, 10.7.5) and Apple Silicon (macOS 27).
-
-## Game data
-
-Your own Half-Life `valve` folder (Steam or disc) goes in `Half-Life/valve`, with lower case names as Steam installs them. It needs `pak0.pak`, `liblist.gam`, the `.wad` files and the `maps`, `models`, `sound`, `sprites` and `gfx` folders. The DMG has no `valve` folder. Without one the app shows a "needs your game data" message and quits.
+What has been tested on real Macs is in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Install
 
-1. Open the DMG and drag the `Half-Life` folder to `/Applications` (not Desktop, Documents or Downloads: those are privacy-gated per app and the game cannot save there).
-2. Copy your game files into `Half-Life/valve`.
-3. Double-click `Half-Life.app`.
+1. Open the disk image and drag the `Half-Life` folder to Applications. Don't keep it on the Desktop or in Documents or Downloads, because newer systems stop the game saving there.
+2. Copy the `valve` folder from your own copy of Half-Life (Steam or disc) into it, so you have `Half-Life/valve/pak0.pak`. File names must be lower case.
+3. Open `Half-Life.app`.
 
-On macOS 10.14 and later the game asks for microphone access at first launch; it is for voice chat only.
+The game data is not included, and the game tells you if it can't find it. On newer systems it asks to use the microphone the first time: that is only for voice chat.
 
-## Controls and fullscreen
+## Mods
+
+![Half-Life Mods installing Xen Warrior on Tiger](docs/images/readme/mods-installer.jpg)
+
+`Half-Life Mods.app`, in the same folder, downloads any of the 25 supported mods from where their authors published them and checks each file. The list is in [docs/MODS.md](docs/MODS.md).
+
+If the game won't start, `Half-Life System Report.app` shows what your Mac is and which version of the game it would use. It sends nothing anywhere.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/readme/hl-2.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+<td width="50%"><img src="docs/images/readme/hl-3.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/readme/hl-4.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+<td width="50%"><img src="docs/images/readme/hl-5.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/readme/menu.jpg" alt="Main menu"><br>Main menu</td>
+</tr>
+</table>
+
+## Controls
 
 | Action | Keys |
 |---|---|
-| Move | W / S, UP / DOWN |
-| Strafe | A / D |
-| Turn | LEFT / RIGHT, mouse |
-| Jump | SPACE |
-| Crouch | CTRL, C |
-| Use / flashlight / reload | E / F / R |
-| Fire / alt fire | MOUSE1 / MOUSE2 |
-| Walk | SHIFT |
-| Weapons | 1-9, 0, mouse wheel, Q last weapon |
-| Scoreboard | TAB |
-| Chat / team chat | Y / U |
-| Spray | T |
-| Quick save / load | F6 / F7 |
-| Menu / console | ESC / `` ` `` |
+| Move and strafe | W A S D |
+| Look | Mouse |
+| Fire, second fire | Left and right mouse buttons |
+| Jump, crouch | Space, Ctrl |
+| Use, flashlight, reload | E, F, R |
+| Weapons | 1 to 0, mouse wheel, Q for the last one |
+| Quick save, quick load | F6, F7 |
+| Menu, console | Esc, `` ` `` |
 
-The full list is in [`docs/CONTROLS.md`](docs/CONTROLS.md).
+The full list is in [docs/CONTROLS.md](docs/CONTROLS.md).
 
-The game starts fullscreen at the desktop's resolution; the G3 starts at 800x600. There is no Alt-Enter shortcut in this engine. To go windowed, open the console and type `fullscreen 0`, then `vid_restart` (`fullscreen 1` and `vid_restart` to go back). This is from the engine source and was not tried on every Mac; on a G3 the launcher forces 800x600 fullscreen.
+The game starts full screen at your desktop's resolution, or 800x600 on a G3. For a window, open the console and type `fullscreen 0`, then `vid_restart`.
 
-## Dedicated server
+## Running a server
 
-A headless Linux server builds from the same pins and is released separately. It needs glibc 2.31 or newer and ships no content. Read [`server/README.md`](server/README.md) before exposing it: it answers unauthenticated status queries with a larger reply and can be used as a traffic reflector.
+There is a Linux server too. Read [server/README.md](server/README.md) before you put one on the internet.
 
-## Build
+## Building it yourself
 
-Upstream is cloned at pinned commits into a git-ignored `vendor/`; no upstream source or game data is committed here. See [`docs/BUILD-COMMANDS.md`](docs/BUILD-COMMANDS.md), [`docs/RELEASE.md`](docs/RELEASE.md), [`scripts/build-pins.sh`](scripts/build-pins.sh) and [`vendor/MANIFEST.md`](vendor/MANIFEST.md).
+See [docs/BUILD-COMMANDS.md](docs/BUILD-COMMANDS.md), [docs/RELEASE.md](docs/RELEASE.md) and [vendor/MANIFEST.md](vendor/MANIFEST.md). The engine's source is fetched at fixed versions and is not kept here.
 
-## License and credit
+## Licence and credits
 
-The code here is under the [GPLv3](LICENSE), as is the Xash3D FWGS engine it builds; [`docs/LICENSING.md`](docs/LICENSING.md) covers artwork and vendored trees. Half-Life and the `valve` data are Valve's, and this ships neither. An unofficial fan project, not endorsed by Valve.
+The code is [GPLv3](LICENSE), the same as the engine. [docs/LICENSING.md](docs/LICENSING.md) covers the artwork and bundled parts. Half-Life belongs to Valve. This is an unofficial fan project, not endorsed by Valve, and includes none of its files.
 
-Built on [FWGS](https://github.com/FWGS) (xash3d-fwgs, mainui_cpp, miniutl, hlsdk-portable), [alex-free's legacy SDL2](https://forums.macrumors.com/threads/2262878/) for the PowerPC slices, [libbacktrace](https://github.com/ianlancetaylor/libbacktrace), and for the mod installer [Mbed-TLS](https://github.com/Mbed-TLS/mbedtls), [zlib](https://github.com/madler/zlib) and [7-Zip](https://github.com/ip7z/7zip). The mods are their authors' work.
+Built on [FWGS](https://github.com/FWGS) (xash3d-fwgs, mainui_cpp, miniutl, hlsdk-portable), [alex-free's SDL2 for old Macs](https://forums.macrumors.com/threads/2262878/), [libbacktrace](https://github.com/ianlancetaylor/libbacktrace), [Mbed-TLS](https://github.com/Mbed-TLS/mbedtls), [zlib](https://github.com/madler/zlib) and [7-Zip](https://github.com/ip7z/7zip). The mods are their authors' work.
 
-Other ports: [Quake](https://github.com/matthewdeaves/old-mac-quakespasm), [Quake II](https://github.com/matthewdeaves/old-mac-quake2), [Quake III Arena](https://github.com/matthewdeaves/old-mac-quake3).
+## More games for old Macs
+
+[Quake](https://github.com/matthewdeaves/old-mac-quakespasm), [Quake II](https://github.com/matthewdeaves/old-mac-quake2), [Quake III Arena](https://github.com/matthewdeaves/old-mac-quake3), [Marathon](https://github.com/matthewdeaves/alephone)
