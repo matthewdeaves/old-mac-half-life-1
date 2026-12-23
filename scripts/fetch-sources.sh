@@ -78,6 +78,7 @@ status() {
 			continue
 		fi
 		have="$( cd "$dir" && $GIT rev-parse HEAD 2>/dev/null || echo '?' )"
+		# shellcheck disable=SC2034  # used below; newer shellcheck misses it
 		dirty="$( cd "$dir" && $GIT status --porcelain -uno 2>/dev/null | head -1 )"
 		if [ "$have" != "$commit" ]; then state="WRONG-PIN"; bad=1
 		elif [ -n "$dirty" ];      then state="DIRTY";     bad=1
